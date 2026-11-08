@@ -1,0 +1,11 @@
+{
+  "_comentario": "Tipo de contenido de cada video, para el gráfico de rendimiento por formato. Clave: NombreCarpeta/SHORTCODE. Se rellena al final, cuando están todos los referentes.",
+  "_familias": [
+    "Testimonio de cliente",
+    "Historia o consejo para dueños",
+    "Producto",
+    "Premios",
+    "Eventos y comunidad",
+    "Humor"
+  ]
+}

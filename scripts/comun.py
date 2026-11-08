@@ -1,0 +1,160 @@
+# -*- coding: utf-8 -*-
+"""Piezas compartidas por todos los scripts del kit: rutas, configuracion y formato."""
+import argparse
+import html
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PLANTILLAS = os.path.join(KIT, "plantillas")
+
+CONFIG_POR_DEFECTO = {
+    "titulo": "Competencia en Reels",
+    "subtitulo": "Los videos mas vistos de los referentes en Instagram, con su guion completo, "
+                 "el formato que usan y lo que consiguen con el.",
+    "referentes_esperados": 10,
+    "videos_por_referente": 5,
+    "modelo_whisper": "small",
+    "altura_video_web": 640,
+    "crf_video_web": 31,
+    "nombre_excel": "Estudio de mercado - Instagram.xlsx",
+}
+
+
+# --- rutas -------------------------------------------------------------
+
+def argumentos(descripcion, extras=None):
+    """Parser con --estudio comun a todos los scripts."""
+    p = argparse.ArgumentParser(description=descripcion)
+    p.add_argument("--estudio", default=os.getcwd(),
+                   help="Carpeta del estudio (por defecto, la carpeta actual)")
+    for args, kwargs in (extras or []):
+        p.add_argument(*args, **kwargs)
+    return p
+
+
+def estudio(ruta):
+    ruta = os.path.abspath(ruta)
+    if not os.path.isdir(ruta):
+        sys.exit(f"No existe la carpeta del estudio: {ruta}")
+    return ruta
+
+
+def config(est):
+    cfg = dict(CONFIG_POR_DEFECTO)
+    propia = jload(os.path.join(est, "estudio.json"))
+    if propia:
+        cfg.update({k: v for k, v in propia.items() if not k.startswith("_")})
+    return cfg
+
+
+def carpeta_web(est):
+    return os.path.join(est, "_web")
+
+
+def referentes(est):
+    """Carpetas de referente: las que tienen datos.json, en orden alfabetico."""
+    salida = []
+    for d in sorted(os.listdir(est)):
+        p = os.path.join(est, d)
+        if os.path.isdir(p) and not d.startswith((".", "_")) \
+                and os.path.exists(os.path.join(p, "datos.json")):
+            salida.append(d)
+    return salida
+
+
+# --- herramientas externas --------------------------------------------
+
+def _buscar(nombre, candidatos):
+    hallado = shutil.which(nombre)
+    if hallado:
+        return hallado
+    for patron in candidatos:
+        for base in (os.environ.get("LOCALAPPDATA", ""), os.environ.get("ProgramFiles", "")):
+            if not base:
+                continue
+            ruta = os.path.join(base, patron)
+            if os.path.exists(ruta):
+                return ruta
+            # winget guarda ffmpeg bajo una carpeta con version variable
+            padre = os.path.dirname(ruta)
+            if os.path.isdir(padre):
+                for hijo in sorted(os.listdir(padre), reverse=True):
+                    alt = os.path.join(padre, hijo, "bin", os.path.basename(ruta))
+                    if os.path.exists(alt):
+                        return alt
+    return None
+
+
+def ffmpeg():
+    r = _buscar("ffmpeg", [
+        r"Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg.exe",
+        r"ffmpeg\bin\ffmpeg.exe",
+    ])
+    if not r:
+        sys.exit("No encuentro ffmpeg. Instalalo con:  winget install --id Gyan.FFmpeg --exact")
+    return r
+
+
+def ffprobe():
+    f = ffmpeg()
+    alt = os.path.join(os.path.dirname(f), "ffprobe.exe")
+    return alt if os.path.exists(alt) else (shutil.which("ffprobe") or alt)
+
+
+def ytdlp():
+    r = shutil.which("yt-dlp")
+    if r:
+        return r
+    alt = os.path.join(os.path.dirname(sys.executable), "Scripts", "yt-dlp.exe")
+    if os.path.exists(alt):
+        return alt
+    sys.exit("No encuentro yt-dlp. Instalalo con:  python -m pip install yt-dlp")
+
+
+def correr(cmd):
+    return subprocess.run(cmd, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
+
+
+# --- datos -------------------------------------------------------------
+
+def jload(p):
+    return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else None
+
+
+def jdump(p, datos):
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(datos, f, ensure_ascii=False, indent=2)
+
+
+# --- formato -----------------------------------------------------------
+
+MESES = "ene feb mar abr may jun jul ago sep oct nov dic".split()
+
+
+def e(s):
+    return html.escape(str(s or ""), quote=True)
+
+
+def miles(n):
+    return f"{n:,}".replace(",", ".") if isinstance(n, int) else "—"
+
+
+def coma(x, d=2):
+    return f"{x:.{d}f}".replace(".", ",")
+
+
+def fecha_larga(f):
+    if not f or len(f) != 8:
+        return "—"
+    return f"{int(f[6:8])} {MESES[int(f[4:6]) - 1]} {f[:4]}"
+
+
+def mediana(xs):
+    xs = sorted(xs)
+    n = len(xs)
+    return 0 if not n else (xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2)

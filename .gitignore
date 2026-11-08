@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+
+# los estudios viven fuera del kit, pero por si alguien crea uno aquí dentro
+*/estudio.json
+*/_web/
+*.xlsx
+*.mp4
+*.wav

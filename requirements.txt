@@ -1,0 +1,7 @@
+# pip install -r requirements.txt
+# ffmpeg va aparte:  winget install --id Gyan.FFmpeg --exact
+yt-dlp
+faster-whisper
+av<16          # faster-whisper 1.2.x rompe con av>=16
+openpyxl
+Pillow
