@@ -13,6 +13,7 @@ WEB = ""
 
 def recoger():
     familias = jload(os.path.join(BASE, "familias.json")) or {}
+    lista = c.lista_referentes(BASE)
     refs = []
     for d in sorted(os.listdir(BASE)):
         carpeta = os.path.join(BASE, d)
@@ -48,7 +49,13 @@ def recoger():
                 "dur": round(v["duracion_s"]) if v.get("duracion_s") else None,
             })
         vids.sort(key=lambda x: x["views"] or 0, reverse=True)
+        # medias de la cuenta del paso 3 de la busqueda, si el referente salio de ahi
+        metricas = (c.ficha_cuenta(lista, carpeta=d) or {}).get("metricas") or {}
+        vp = metricas.get("views_promedio")
+        for v in vids:
+            v["veces"] = round(v["views"] / vp, 1) if (vp and v["views"]) else None
         refs.append({
+            "metricas": metricas,
             "carpeta": d,
             "nombre": fichas.get("referente", d),
             "cuenta": fichas.get("cuenta") or datos["videos"][0].get("cuenta", ""),
@@ -119,44 +126,21 @@ def conclusiones(refs):
            f"{len(propios)} videos · ER medio {coma(er_medio(propios))} %")]
 
     peor = fb[-1]
-    return f"""
-<section class="conclu" id="conclusiones">
-  <header class="conclu-head">
-    <h2>Lo que dicen los 49 videos</h2>
-    <p>Tres cosas se repiten en los diez referentes y ninguna tiene que ver con el tamaño de la cuenta.</p>
-  </header>
+    # Textos escritos a mano: cada estudio puede traer los suyos en conclusiones.json
+    # (titulo, intro, graficos.{alcance,familias,autor}.{titulo,sub,nota}, hallazgos).
+    # Lo que falte usa los textos de abajo.
+    t = jload(os.path.join(BASE, "conclusiones.json")) or {}
+    g = t.get("graficos") or {}
 
-  <dl class="global cifras">
-    <div><dt>Referentes</dt><dd>{len(refs)}</dd></div>
-    <div><dt>Videos</dt><dd>{len(vids)}</dd></div>
-    <div><dt>Publicados por terceros</dt><dd>{len(terceros)}</dd></div>
-    <div><dt>ER medio del estudio</dt><dd>{coma(er_medio(con_er))} %</dd></div>
-  </dl>
+    def gt(clave, campo, defecto):
+        return (g.get(clave) or {}).get(campo, defecto)
 
-  <div class="charts">
-    <figure class="chart">
-      <figcaption>Tener seguidores no es tener alcance</figcaption>
-      <p class="chart-sub">Views del mejor video de cada referente, como porcentaje de sus seguidores.</p>
-      {barras(fa, ancho_lab="150px",
-              nota="ClassPass tiene 100 veces más seguidores que NFIT y llega a 40 veces menos gente en proporción.")}
-    </figure>
-
-    <figure class="chart">
-      <figcaption>Explicar el producto es lo que peor funciona</figcaption>
-      <p class="chart-sub">Engagement rate medio por tipo de contenido. Entre paréntesis, cuántos videos hay de cada tipo.</p>
-      {barras(fb, ancho_lab="230px",
-              nota="«Humor» son solo 2 videos, los dos de Boxmagic: el dato es demasiado pequeño para sacar conclusiones.")}
-    </figure>
-
-    <figure class="chart">
-      <figcaption>El contenido que más llega no lo publican ellos</figcaption>
-      <p class="chart-sub">Views medianas según quién sube el video: la marca o un gimnasio, atleta o medio.</p>
-      {barras(fc, ancho_lab="190px",
-              nota="Pasa en cinco de los diez referentes: su video más visto sale de otra cuenta.")}
-    </figure>
-  </div>
-
-  <div class="hallazgos">
+    if t.get("hallazgos"):
+        hallazgos = ('<div class="hallazgos">' + "".join(
+            f'<article><h3>{e(h["titulo"])}</h3><p>{e(h["texto"])}</p></article>'
+            for h in t["hallazgos"]) + "</div>")
+    else:
+        hallazgos = f"""<div class="hallazgos">
     <article>
       <h3>El tamaño de la cuenta no predice nada</h3>
       <p>NFIT tiene 3.885 seguidores y su mejor video alcanza a 10.083 personas, el 260 % de su base.
@@ -187,7 +171,46 @@ def conclusiones(refs):
       Trainerize y Glofox, ocultan el contador de likes en parte de sus posts, así que su ER real no se
       puede calcular. En esta página esos videos aparecen marcados y no entran en ninguna media.</p>
     </article>
+  </div>"""
+
+    return f"""
+<section class="conclu" id="conclusiones">
+  <header class="conclu-head">
+    <h2>{e(t.get('titulo', 'Lo que dicen los 49 videos'))}</h2>
+    <p>{e(t.get('intro', 'Tres cosas se repiten en los diez referentes y ninguna tiene que ver con el tamaño de la cuenta.'))}</p>
+  </header>
+
+  <dl class="global cifras">
+    <div><dt>Referentes</dt><dd>{len(refs)}</dd></div>
+    <div><dt>Videos</dt><dd>{len(vids)}</dd></div>
+    <div><dt>Publicados por terceros</dt><dd>{len(terceros)}</dd></div>
+    <div><dt>ER medio del estudio</dt><dd>{coma(er_medio(con_er))} %</dd></div>
+  </dl>
+
+  <div class="charts">
+    <figure class="chart">
+      <figcaption>{e(gt('alcance', 'titulo', 'Tener seguidores no es tener alcance'))}</figcaption>
+      <p class="chart-sub">{e(gt('alcance', 'sub', 'Views del mejor video de cada referente, como porcentaje de sus seguidores.'))}</p>
+      {barras(fa, ancho_lab="150px",
+              nota=gt('alcance', 'nota', 'ClassPass tiene 100 veces más seguidores que NFIT y llega a 40 veces menos gente en proporción.'))}
+    </figure>
+
+    <figure class="chart">
+      <figcaption>{e(gt('familias', 'titulo', 'Explicar el producto es lo que peor funciona'))}</figcaption>
+      <p class="chart-sub">{e(gt('familias', 'sub', 'Engagement rate medio por tipo de contenido. Entre paréntesis, cuántos videos hay de cada tipo.'))}</p>
+      {barras(fb, ancho_lab="230px",
+              nota=gt('familias', 'nota', '«Humor» son solo 2 videos, los dos de Boxmagic: el dato es demasiado pequeño para sacar conclusiones.'))}
+    </figure>
+
+    <figure class="chart">
+      <figcaption>{e(gt('autor', 'titulo', 'El contenido que más llega no lo publican ellos'))}</figcaption>
+      <p class="chart-sub">{e(gt('autor', 'sub', 'Views medianas según quién sube el video: la marca o un gimnasio, atleta o medio.'))}</p>
+      {barras(fc, ancho_lab="190px",
+              nota=gt('autor', 'nota', 'Pasa en cinco de los diez referentes: su video más visto sale de otra cuenta.'))}
+    </figure>
   </div>
+
+  {hallazgos}
 </section>"""
 
 
@@ -233,7 +256,7 @@ def tarjeta(v, er_max):
     {colab}
     <p class="formato">{e(v['formato'])}</p>
     <h3>{e(v['titulo'])}</h3>
-    <p class="meta"><time>{fecha_larga(v['fecha'])}</time> · <a href="{e(v['url'])}" target="_blank" rel="noopener">ver en Instagram</a></p>
+    <p class="meta"><time>{fecha_larga(v['fecha'])}</time> · <a href="{e(v['url'])}" target="_blank" rel="noopener">ver en Instagram</a>{f' · <span title="Views de este video entre las views promedio de la cuenta">×{coma(v["veces"], 1)} su media</span>' if v.get('veces') else ''}</p>
 
     <dl class="stats">
       <div><dt>Views</dt><dd class="big">{miles(v['views'])}</dd></div>
@@ -256,6 +279,24 @@ def tarjeta(v, er_max):
 </article>"""
 
 
+def cuenta_media(r, cid):
+    """Views y ER promedio de la cuenta. Si salen del paso 3 de la busqueda se pintan
+    calculados; si no, queda el campo para escribirlas a mano (se guarda en la db)."""
+    mt = r.get("metricas") or {}
+    if not mt.get("views_promedio"):
+        return f"""<div class="editable">
+        <dt><label for="vp-{cid}">Views promedio</label></dt>
+        <dd><input class="campo num" type="text" inputmode="numeric" id="vp-{cid}"
+                   data-campo="views_promedio" placeholder="añadir"></dd>
+      </div>"""
+    n = mt.get("reels_considerados") or ""
+    titulo = f"Media de sus últimos {n} reels sin contar los pagados"
+    er = coma(mt["er_promedio"]) + " %" if mt.get("er_promedio") is not None else "n/d"
+    return (f'<div title="{e(titulo)}"><dt>Views prom. cuenta</dt>'
+            f'<dd>{miles(mt["views_promedio"])}</dd></div>'
+            f'<div title="{e(titulo)}"><dt>ER prom. cuenta</dt><dd>{er}</dd></div>')
+
+
 def seccion(r, er_max):
     ers = [x["er"] for x in r["videos"] if x["er"] is not None]
     er_med = sum(ers) / len(ers) if ers else 0
@@ -274,13 +315,9 @@ def seccion(r, er_max):
     </div>
     <dl class="ref-stats">
       <div><dt>Seguidores</dt><dd>{miles(r['seguidores'])}</dd></div>
-      <div><dt>ER medio</dt><dd>{coma(er_med)} %</dd></div>
+      <div><dt>ER de los videos</dt><dd>{coma(er_med)} %</dd></div>
       <div><dt>Videos</dt><dd>{len(r['videos'])}</dd></div>
-      <div class="editable">
-        <dt><label for="vp-{cid}">Views promedio</label></dt>
-        <dd><input class="campo num" type="text" inputmode="numeric" id="vp-{cid}"
-                   data-campo="views_promedio" placeholder="añadir"></dd>
-      </div>
+      {cuenta_media(r, cid)}
     </dl>
     <details class="disc edit obs">
       <summary>Observaciones de la cuenta <span class="dot" hidden aria-label="tiene notas"></span></summary>
@@ -320,7 +357,7 @@ CSS = """
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.55;
      -webkit-font-smoothing:antialiased}
-.wrap{max-width:1280px;margin:0 auto;
+.wrap{max-width:1580px;margin:0 auto;
       padding-left:max(16px,env(safe-area-inset-left,0px));
       padding-right:max(16px,env(safe-area-inset-right,0px))}
 a{color:var(--accent)}
@@ -673,7 +710,7 @@ def main():
 
 <footer><div class="wrap">
   <p>Engagement rate = (likes + comentarios) ÷ views × 100. Las barras comparan cada video con el ER más alto del estudio ({coma(er_max)} %).</p>
-  <p>Views obtenidas del play count público de cada reel. «Views promedio» y las notas los escribes tú y se guardan en la página. Guiones transcritos del audio y corregidos a mano; los videos están recomprimidos y cada ficha enlaza al original.</p>
+  <p>Views obtenidas del play count público de cada reel. Las medias de cada cuenta salen de sus últimos reels sin contar los pagados (ER por debajo del {coma(cfg["er_pagado"], 1)} % o colaboración pagada); las notas las escribes tú y se guardan en la página. Guiones transcritos del audio y corregidos a mano; los videos están recomprimidos y cada ficha enlaza al original.</p>
 </div></footer>
 <script>{JS}</script>
 """

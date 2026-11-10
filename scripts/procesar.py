@@ -9,6 +9,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import comun as c
+from metricas import fecha_compacta
 
 
 def frame0(src, dst, ffmpeg):
@@ -49,6 +50,24 @@ def meta(shortcode, ytdlp):
             "error": "metadata no disponible"}
 
 
+def completar(m, r):
+    """Mezcla lo que dio yt-dlp con lo que trajo la busqueda (reels.json).
+
+    Likes y comentarios se toman de reels.json porque son de la misma lectura que las
+    views; el caption, de yt-dlp, que lo da entero (reels.json lo guarda recortado)."""
+    if not r:
+        return m
+    m.pop("error", None)
+    m["likes"] = r.get("likes") if r.get("likes") is not None else m.get("likes")
+    m["comentarios"] = r.get("coms") if r.get("coms") is not None else m.get("comentarios")
+    m["cuenta"] = m.get("cuenta") or r.get("autor")
+    m["fecha"] = m.get("fecha") or fecha_compacta(r.get("fecha"))
+    m["caption"] = m.get("caption") or r.get("caption")
+    if r.get("autor"):
+        m["autor"] = r["autor"]
+    return m
+
+
 def main():
     p = c.argumentos("Procesa los videos de un referente",
                      [(["referente"], {"help": "Nombre de la carpeta del referente"})])
@@ -73,6 +92,7 @@ def main():
     print(f"cargando whisper '{modelo}'...", flush=True)
     model = WhisperModel(modelo, device="cpu", compute_type="int8")
 
+    conocidos = (c.jload(os.path.join(base, "reels.json")) or {}).get("reels", {})
     datos = []
     for v in vids:
         sc = os.path.splitext(v)[0]
@@ -95,7 +115,7 @@ def main():
             aviso = "   <-- SIN VOZ: hay que leer los rotulos" if len(texto) < 25 else ""
             print(f"  guion : {idioma} / {dur:.0f}s / {len(texto)} chars{aviso}", flush=True)
 
-        m = meta(sc, ytdlp)
+        m = completar(meta(sc, ytdlp), conocidos.get(sc))
         m.update({"idioma_audio": idioma, "duracion_s": dur,
                   "frame": f"frames/{sc}.jpg", "guion_crudo": texto})
         print(f"  likes={m.get('likes')} coments={m.get('comentarios')} fecha={m.get('fecha')}",

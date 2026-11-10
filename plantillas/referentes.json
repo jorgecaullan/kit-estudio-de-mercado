@@ -1,0 +1,13 @@
+{
+  "_comentario": "Fase 0: la busqueda de referentes. 'brief' lo rellena Claude con lo que cuenta el usuario; cada referente lo da de alta importar_reels.py y lo completa Claude. estado: propuesto | elegido | descartado.",
+  "brief": {
+    "busqueda": "",
+    "oferta": "",
+    "cliente": "",
+    "posicionamiento": "",
+    "ejemplos": [],
+    "excluir": [],
+    "respuestas": {}
+  },
+  "referentes": []
+}

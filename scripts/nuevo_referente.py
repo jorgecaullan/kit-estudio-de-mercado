@@ -2,8 +2,11 @@
 """Descarga los reels de un referente y lanza el procesado.
 
   python scripts/nuevo_referente.py --estudio "ruta" Boxmagic <link1> <link2> ...
+  python scripts/nuevo_referente.py --estudio "ruta" Boxmagic --seleccion
 
-Avisa de links repetidos y de si faltan videos para llegar al numero esperado.
+Con --seleccion toma los links de <Carpeta>/seleccion.json (lo deja elegir_videos.py) y,
+como los play counts ya vienen de reels.json, deja views.json relleno y fichas.json con la
+cabecera de la cuenta. Avisa de links repetidos y de si faltan videos.
 """
 import os
 import re
@@ -21,10 +24,30 @@ def shortcode(url):
     return m.group(1) if m else None
 
 
+def cabecera_fichas(est, referente, carpeta):
+    """fichas.json con los datos de la cuenta que ya estan en referentes.json."""
+    ruta = os.path.join(carpeta, "fichas.json")
+    ficha = c.ficha_cuenta(c.lista_referentes(est), carpeta=referente)
+    if os.path.exists(ruta) or not ficha:
+        return
+    c.jdump(ruta, {
+        "referente": ficha.get("nombre_visible") or ficha.get("nombre") or referente,
+        "cuenta": ficha.get("cuenta"),
+        "nombre": ficha.get("nombre"),
+        "seguidores": ficha.get("seguidores"),
+        "web": ficha.get("web"),
+        "bio": ficha.get("bio"),
+        "videos": {},
+    })
+    print("cabecera de fichas:", ruta)
+
+
 def main():
     p = c.argumentos("Descarga y procesa los reels de un referente", [
         (["referente"], {"help": "Nombre de la carpeta del referente"}),
-        (["links"], {"nargs": "+", "help": "Links de Instagram"}),
+        (["links"], {"nargs": "*", "help": "Links de Instagram"}),
+        (["--seleccion"], {"action": "store_true",
+                           "help": "Usar los links de seleccion.json en vez de pasarlos"}),
         (["--solo-descargar"], {"action": "store_true",
                                 "help": "No lanzar el procesado al terminar"}),
     ])
@@ -36,8 +59,17 @@ def main():
     carpeta = os.path.join(est, a.referente)
     os.makedirs(carpeta, exist_ok=True)
 
+    links = list(a.links)
+    if a.seleccion:
+        sel = c.jload(os.path.join(carpeta, "seleccion.json"))
+        if not sel:
+            sys.exit(f"No hay {a.referente}/seleccion.json: ejecuta antes elegir_videos.py")
+        links += [x["url"] for x in sel["elegidos"]]
+    if not links:
+        sys.exit("Pasa los links o usa --seleccion.")
+
     codigos, repetidos, invalidos = [], [], []
-    for url in a.links:
+    for url in links:
         sc = shortcode(url)
         if not sc:
             invalidos.append(url)
@@ -59,12 +91,17 @@ def main():
     # plantilla de views para rellenar con los play counts
     vpath = os.path.join(carpeta, "views.json")
     previas = c.jload(vpath) or {}
-    faltan = [sc for sc in codigos if sc not in previas]
-    if faltan:
-        for sc in faltan:
-            previas[sc] = None
+    conocidos = (c.jload(os.path.join(carpeta, "reels.json")) or {}).get("reels", {})
+    cambia = False
+    for sc in codigos:
+        if previas.get(sc) is None:
+            previas[sc] = (conocidos.get(sc) or {}).get("views")
+            cambia = True
+    if cambia:
         c.jdump(vpath, previas)
-        print("plantilla de views:", vpath)
+    sin_views = [sc for sc in codigos if previas.get(sc) is None]
+    print("views:", vpath, f"({len(codigos) - len(sin_views)} de {len(codigos)} rellenas)")
+    cabecera_fichas(est, a.referente, carpeta)
 
     print()
     if invalidos:

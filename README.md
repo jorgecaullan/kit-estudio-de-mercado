@@ -1,7 +1,8 @@
 # Kit de estudios de mercado en Instagram
 
-Herramientas para montar un estudio de la competencia en Instagram: pasas los links de
-los videos más vistos de cada referente y sale una web navegable con el video
+Herramientas para montar un estudio de la competencia en Instagram: cuentas qué buscas
+y Claude encuentra los referentes y elige sus videos, o le pasas tú los links de los más
+vistos de cada uno. Sale una web navegable con el video
 reproducible, las métricas, el guion traducido y, al completar el estudio, un resumen
 gráfico con las conclusiones.
 
@@ -25,15 +26,39 @@ python scripts/comprobar_entorno.py
 python scripts/nuevo_estudio.py "C:/Users/tu-usuario/OneDrive/Desktop/mi estudio" --titulo "Competencia en Reels"
 ```
 
-Abre esa carpeta con Claude y pásale los links del primer referente. El `CLAUDE.md` que
-queda dentro tiene el flujo completo y los casos raros que hay que vigilar.
+Abre esa carpeta con Claude y cuéntale qué buscas y cómo quieres posicionarte, con alguna
+cuenta de ejemplo si la tienes. Si ya sabes quiénes son tus referentes, pásale los links
+del primero. El `CLAUDE.md` que queda dentro tiene el flujo completo y los casos raros
+que hay que vigilar.
+
+## Cómo se buscan los referentes
+
+1. Claude te pregunta por tu oferta, tu cliente y tu posicionamiento.
+2. Te propone 3 referentes con sus cifras reales y, con lo que le digas, completa 10.
+   Al menos 6 hablan en inglés.
+3. De cada cuenta calcula las views y el ER promedio de sus últimos 12 reels, sin contar
+   los pagados (ER por debajo del 1,5 % o colaboración pagada).
+4. Cuenta a cuenta, entre sus últimos 80 reels, elige los 5 más vistos con un ER no
+   inferior a su media. Nunca entra un video por debajo de las views promedio: si no
+   llegan a 5, primero se flexibiliza el ER.
+5. Con esa lista, cada referente pasa por el análisis de siempre.
 
 ## Qué hace cada comando
 
 Todos aceptan `--estudio <ruta>`; sin él usan la carpeta actual.
 
 ```bash
+python scripts/importar_reels.py --estudio "." GaryVee <url que imprime el workbench>
+python scripts/analizar_cuenta.py --estudio "." --todas
+python scripts/elegir_videos.py --estudio "." GaryVee
+```
+La búsqueda de referentes. Los reels se bajan pegando `scripts/remoto/reels_cuenta.py` en
+el workbench de Composio; estos tres scripts los traen, calculan las medias de cada
+cuenta y eligen sus videos.
+
+```bash
 python scripts/nuevo_referente.py --estudio "." Boxmagic https://instagram.com/p/XXX ...
+python scripts/nuevo_referente.py --estudio "." GaryVee --seleccion
 ```
 Descarga los reels, saca el frame 0, extrae el audio, lo transcribe en local con
 faster-whisper y guarda `datos.json`. Avisa de links repetidos y de videos sin voz.
@@ -62,6 +87,7 @@ mi estudio/
 ├─ CLAUDE.md          las reglas del flujo
 ├─ estudio.json       título, nº de referentes, modelo de whisper
 ├─ familias.json      tipo de contenido de cada video
+├─ referentes.json    brief de la búsqueda, cuentas candidatas y sus medias
 ├─ Boxmagic/
 │  ├─ XXXX.mp4        los videos
 │  ├─ frames/         el cuadro 0 de cada uno
@@ -69,6 +95,8 @@ mi estudio/
 │  ├─ audio/          wav intermedios
 │  ├─ datos.json      métricas y captions (lo escribe el script)
 │  ├─ fichas.json     guion corregido, resumen y formato (lo escribes tú)
+│  ├─ reels.json      los últimos reels de la cuenta (búsqueda de referentes)
+│  ├─ seleccion.json  los 5 elegidos y por qué
 │  └─ views.json      play counts
 ├─ _web/              la página y los videos comprimidos
 └─ Estudio de mercado - Instagram.xlsx
@@ -83,3 +111,7 @@ Instagram no da las reproducciones de un reel ajeno: ni `yt-dlp` ni la página p
 las exponen. Se obtienen con el conector de Composio
 (`SCRAPECREATORS_GET_INSTAGRAM_POST` con `include_play_count`), a unos 0,001 $ por
 video. Un estudio de 10 referentes sale por unos 0,06 $.
+
+La búsqueda de referentes usa `SCRAPECREATORS_LIST_INSTAGRAM_USER_POSTS`, que da los
+play counts de 12 posts por página por unos 0,001 $. Bajar 80 reels de una cuenta son
+unas 10 páginas; la búsqueda entera, descartes incluidos, ronda los 0,2 $.

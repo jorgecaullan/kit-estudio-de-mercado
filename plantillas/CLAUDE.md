@@ -6,21 +6,167 @@ Esta carpeta es un estudio. Las herramientas viven aparte, en el kit:
 {{KIT}}
 ```
 
-El usuario irá pasando los links de los videos más vistos de cada referente, una tanda
-por mensaje. Por cada video hay que acabar teniendo: foto del cuadro 0, views,
-engagement rate, el guion en español, un resumen breve y la web del referente.
+Por cada video del estudio hay que acabar teniendo: foto del cuadro 0, views, engagement
+rate, el guion en español, un resumen breve y la web del referente.
 
-Antes de la primera tanda, comprueba el entorno una vez:
+Hay dos maneras de empezar:
+
+- **El usuario cuenta qué busca** («quiero posicionarme como…», quizá con alguna cuenta de
+  ejemplo). Empieza por la **Fase 0**: encuentras tú los referentes y eliges sus videos.
+- **El usuario pasa links de videos.** Ya trae los referentes: ve directo a la **Fase 1**.
+
+Antes de nada, comprueba el entorno una vez. En Linux o WSL el kit usa su propio entorno
+virtual: sustituye `python` por `{{KIT}}/.venv/bin/python` en todos los comandos. Si no
+existe ese entorno, usa
+`python3` en todos los comandos de este archivo.
 
 ```bash
 python "{{KIT}}/scripts/comprobar_entorno.py"
 ```
 
-## Flujo por referente
+## Fase 0: encontrar los referentes
+
+Todo lo que se decide aquí se guarda en `referentes.json`, en la raíz del estudio: el
+brief del usuario y una entrada por cuenta. Así, si la sesión se corta, la siguiente
+sabe por dónde iba.
+
+### Cómo se baja una cuenta
+
+Las cifras salen de Composio, igual que en la Fase 1. Abre sesión una vez con
+`COMPOSIO_SEARCH_TOOLS` (toolkit scrapecreators) y, para cada cuenta:
+
+1. Lee `{{KIT}}/scripts/remoto/reels_cuenta.py`, cambia `HANDLE` y `REELS` en las dos
+   primeras líneas y pega el archivo entero en `COMPOSIO_REMOTE_WORKBENCH`. Pagina el feed
+   con `SCRAPECREATORS_LIST_INSTAGRAM_USER_POSTS`, se queda solo con los reels, marca los
+   fijados, pide el perfil y sube el resultado. Imprime una línea JSON con `url` y
+   `suma_views`. Si sale `"fin": false` con `"faltan"` mayor que 0, se ha acabado el tiempo
+   de la celda: pégalo otra vez igual y sigue donde lo dejó.
+2. Bájalo a local con la `url` que ha impreso:
+
+   ```bash
+   python -I "{{KIT}}/scripts/importar_reels.py" --estudio "." NombreCarpeta <url>
+   ```
+
+   Comprueba que la suma de control coincide con la `suma_views` del workbench. Deja
+   `NombreCarpeta/reels.json` y da de alta la cuenta en `referentes.json` con seguidores,
+   bio y web.
+
+Cada página son 12 posts y cuesta unos 0,001 $. Con `REELS = 12` son 2 o 3 páginas por
+cuenta; con `REELS = 80`, unas 10. Toda la búsqueda, descartes incluidos, ronda los 0,2 $.
+`NombreCarpeta` es el nombre visible de la cuenta, sin espacios: `GaryVee`.
+
+`SCRAPECREATORS_SEARCH_INSTAGRAM_PROFILES` y `SCRAPECREATORS_SEARCH_INSTAGRAM_REELS` no
+funcionan con la cuenta instantánea de Composio. Para descubrir cuentas, usa la búsqueda
+web.
+
+### Paso 1. Entender el rubro
+
+El primer mensaje dirá qué busca el usuario y cómo quiere posicionarse. Antes de buscar,
+pregunta solo lo que ese mensaje no responda, todo en una tanda (con `AskUserQuestion`
+si está disponible):
+
+- Qué vende exactamente, a qué precio y con qué modelo: proyecto, iguala mensual,
+  producto más servicio.
+- A quién: sector, tamaño de empresa, país e idioma del cliente.
+- Cómo quiere que lo vean: marca personal del fundador o marca de empresa; técnico,
+  consultor de negocio, cercano, provocador.
+- Qué referentes le sirven: competidores directos, gente que vende high ticket en nichos
+  vecinos, creadores de contenido de negocio. Si prefiere cuentas grandes, que marcan
+  tendencia, o medianas, con formatos que se pueden copiar.
+- Qué cuentas o tipos de cuenta no quiere: gurús genéricos, venta de cursos…
+- Si dio ejemplos, qué le gusta de cada uno.
+
+Guarda las respuestas en `brief` dentro de `referentes.json` antes de seguir.
+
+### Paso 2. Proponer 3, calibrar y completar hasta 10
+
+**Busca** con `WebSearch`, en inglés y en español: `site:instagram.com` con los términos
+del rubro, listas de «mejores cuentas de…», invitados de podcasts del sector, webs de la
+competencia que enlazan su Instagram. Usa los ejemplos del usuario como pista de lo que
+quiere.
+
+**Comprueba cada candidata antes de proponerla:** bájala con `REELS = 12`, impórtala y
+pásala por `analizar_cuenta.py` (paso 3). Así la propuesta lleva cifras reales. Descarta
+sin preguntar las cuentas privadas, las que llevan más de 30 días sin subir un reel, las
+que tienen menos de 12 reels, las de medios o agregadores que no venden nada, y las
+que tienen un alcance testimonial respecto a sus seguidores.
+
+**Propón 3** que encajen con el brief. Explica en dos líneas cómo buscaste y, de cada
+una: handle con link, idioma, seguidores, views y ER promedio, qué vende, por qué encaja
+y qué tipo de reels hace. Pregunta cuáles van bien y qué cambiarías. En `referentes.json`
+apunta a cada una `idioma`, `por_que` y `origen` (`ejemplo` si la dio el usuario,
+`busqueda` si la encontraste tú).
+
+Con la respuesta, marca `estado: "elegido"` las que valen y `estado: "descartado"` las
+que no, con `motivo_descarte`. El motivo es lo que afina el resto de la búsqueda.
+
+**Completa hasta `referentes_esperados`** (10) con el mismo procedimiento. Cuentan las ya
+aprobadas y los ejemplos del usuario si encajan. Al menos `min_referentes_ingles` (6)
+tienen que hablar en inglés: la tabla de `analizar_cuenta.py` lleva la cuenta.
+
+### Paso 3. Ficha de cada cuenta
+
+```bash
+python -I "{{KIT}}/scripts/analizar_cuenta.py" --estudio "." --todas
+```
+
+Por cada cuenta toma sus últimos `reels_promedio` (12) reels **sin contar los pagados**,
+calcula views y ER promedio (y la mediana) y lo guarda en `metricas`. Es pagado todo
+reel con ER por debajo de `er_pagado` (1,5 %) y toda colaboración pagada que marque
+Instagram. Los reels fijados de hace meses no cuentan como recientes.
+
+Revisa lo que avisa:
+
+- **Excluidos como pagados.** Mira que tengan sentido. Un reel con ER bajo que no parece
+  promoción se queda fuera igual; la regla es esa. Dilo si una cuenta pierde muchos.
+- **Likes ocultos.** Si la mayoría de reels los tiene ocultos, el ER no sirve y no se puede
+  detectar lo pagado por ER. Confírmalo en la página pública y avisa al usuario.
+- **Pocos reels válidos.** Te dice con qué `REELS` volver a pegar el bloque remoto.
+
+Después escribe en cada entrada de `referentes.json`, a partir de la bio, la web y los
+captions de `reels.json`:
+
+- `resumen`: qué vende, a quién, cómo se posiciona y qué reels le funcionan. Dos o tres
+  frases.
+- `idioma` y `pais`.
+
+Enséñale al usuario la tabla de las 10 cuentas con su resumen de una línea y **espera su
+OK antes del paso 4**: a partir de ahí empiezan las descargas.
+
+### Paso 4. Elegir los videos, cuenta a cuenta
+
+Una cuenta cada vez: baja sus últimos 80 reels, pegando otra vez el bloque remoto con
+`REELS = 80` (sigue desde donde se quedó el paso 3), impórtalos y elige:
+
+```bash
+python -I "{{KIT}}/scripts/elegir_videos.py" --estudio "." NombreCarpeta
+```
+
+Ordena por views sus últimos `reels_seleccion` (80) reels sin los pagados, quita los que
+tienen un ER por debajo del promedio de la cuenta y se queda con los
+`videos_por_referente` (5) más vistos. **Nunca elige uno por debajo de las views
+promedio.** Si no llegan a 5, primero flexibiliza el ER: completa con los más vistos que
+superan la media de views aunque su ER esté por debajo. Si aun así faltan, se queda con
+menos y lo dice. Guarda `NombreCarpeta/seleccion.json`.
+
+Revisa la salida antes de pasar a la siguiente cuenta:
+
+- Los marcados como **ER flexibilizado**: no pasaban el filtro de ER.
+- **Lo publica @otra**: es un post de otra cuenta. Sus views son de la audiencia del otro.
+- **Menos de 5**: díselo al usuario. No se rellena con videos por debajo del promedio.
+
+Cuando estén elegidas las 10 cuentas, pasa a la Fase 1 con cada una.
+
+## Fase 1: analizar cada referente
+
+Una cuenta cada vez. Si viene de la Fase 0, en vez de los links usa `--seleccion` y
+sáltate el paso 2: las views, los likes y los comentarios ya están en `reels.json`,
+`views.json` sale relleno y `fichas.json` ya lleva la cabecera de la cuenta.
 
 **1. Descarga y procesa** (va en segundo plano, tarda unos minutos):
 
 ```bash
+python -I "{{KIT}}/scripts/nuevo_referente.py" --estudio "." NombreCarpeta --seleccion
 python -I "{{KIT}}/scripts/nuevo_referente.py" --estudio "." NombreCarpeta <link1> <link2> ...
 ```
 
@@ -28,10 +174,10 @@ Esto descarga los mp4, saca el frame 0, extrae el audio, lo transcribe con Whisp
 local, guarda `datos.json` y crea la plantilla `views.json`. Avisa en pantalla de links
 repetidos, de si faltan videos y de qué videos no tienen voz.
 
-**2. En paralelo, pide las views y el perfil a Composio.** Instagram no da las views ni
-por `yt-dlp` ni raspando la página pública: el campo viene siempre vacío y la página sin
-sesión no muestra el contador. Se sacan con el tool `SCRAPECREATORS_GET_INSTAGRAM_POST`
-(`include_play_count: true`), que las devuelve en
+**2. Solo si los links los pasó el usuario: pide las views y el perfil a Composio.**
+Instagram no da las views ni por `yt-dlp` ni raspando la página pública: el campo viene
+siempre vacío y la página sin sesión no muestra el contador. Se sacan con el tool
+`SCRAPECREATORS_GET_INSTAGRAM_POST` (`include_play_count: true`), que las devuelve en
 `data.xdt_shortcode_media.video_play_count`. Cuesta unos 0,001 $ por video. Lanza los
 5 en paralelo con `COMPOSIO_MULTI_EXECUTE_TOOL` y, en la misma llamada,
 `SCRAPECREATORS_GET_INSTAGRAM_PROFILE` para seguidores, bio y web.
@@ -41,7 +187,7 @@ La respuesta completa se guarda en un archivo del sandbox remoto; sácala con
 campos. Pide a la vez `shortcode`, `video_play_count`, likes, comentarios, duración,
 `taken_at_timestamp`, `owner.username` y el caption.
 
-**3. Escribe `views.json`** del referente con los play counts.
+**3. Escribe `views.json`** del referente con los play counts (con `--seleccion` ya está).
 
 **4. Lee los guiones y escribe `fichas.json`.** Es la parte que no automatiza nadie: lo
 que redactas tú a partir del guion crudo y del caption. Formato:
@@ -92,9 +238,10 @@ Estos cinco casos aparecieron en un estudio real de 49 videos. Compruébalos sie
   fotogramas y lee el texto en pantalla, no dejes el guion vacío:
   `ffmpeg -i x.mp4 -vf "fps=1/3,scale=300:-1,tile=6x1" -frames:v 1 tira.jpg`.
   Si los rótulos van palabra a palabra, muestrea más denso y recorta la banda del texto.
-- **Posts de otra cuenta.** Mira `owner.username`: muchas veces el video lo publica el
-  gimnasio, el atleta o un medio, no la marca. Ponlo en `autor` y tenlo en cuenta al
-  leer los números: esas views son de la audiencia del otro.
+- **Posts de otra cuenta.** Mira `owner.username` (en la Fase 0, el aviso «lo publica
+  @otra» de `elegir_videos.py`): muchas veces el video lo publica el gimnasio, el atleta o
+  un medio, no la marca. Ponlo en `autor` y tenlo en cuenta al leer los números: esas
+  views son de la audiencia del otro.
 - **Likes ocultos.** Si una cuenta oculta el contador, la API devuelve un número falso
   y pequeño (un 3, por ejemplo) con muchos más comentarios que likes. Confírmalo
   abriendo la página pública: si no aparece ninguna cifra de likes, es que están
@@ -118,12 +265,33 @@ que es lo que alimenta el gráfico de rendimiento por tipo de contenido:
 Las familias previstas están listadas en `_familias` dentro de ese archivo. Puedes usar
 otras si el estudio lo pide, pero mantén pocas y que no se solapen.
 
-Los textos de los cuatro hallazgos están escritos a mano dentro de `generar_web.py`
-(función `conclusiones`). Las cifras se calculan solas, pero la redacción hay que
-revisarla para que diga lo que de verdad muestra este estudio.
+Los textos de la sección (título, entradilla, título, subtítulo y nota de cada gráfico, y
+los cuatro hallazgos) se escriben en `conclusiones.json`, en la raíz del estudio. Lo que
+falte usa los textos por defecto de `generar_web.py`, que son los de otro estudio. Las
+cifras de los gráficos se calculan solas; las de los hallazgos las escribes tú, así que
+compruébalas con los datos antes de publicar.
+
+```json
+{
+  "titulo": "Lo que dicen los 50 videos",
+  "intro": "…",
+  "graficos": {
+    "alcance":  {"titulo": "…", "sub": "…", "nota": "…"},
+    "familias": {"titulo": "…", "sub": "…", "nota": "…"},
+    "autor":    {"titulo": "…", "sub": "…", "nota": "…"}
+  },
+  "hallazgos": [{"titulo": "…", "texto": "…"}]
+}
+```
 
 ## Métricas
 
 Engagement rate = (likes + comentarios) ÷ views × 100. Se calcula sobre views, no sobre
 seguidores, porque es lo comparable entre cuentas de tamaños muy distintos. Los videos
 con likes ocultos quedan fuera de todas las medias.
+
+Las medias de cada cuenta (views y ER promedio) salen de sus últimos 12 reels sin contar
+los pagados: ER por debajo del 1,5 % o colaboración pagada. La web las muestra en la
+cabecera de cada referente, y cada video indica cuántas veces supera esa media. Los
+umbrales están en `estudio.json`: `reels_promedio`, `reels_seleccion`, `er_pagado` y
+`min_referentes_ingles`.

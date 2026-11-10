@@ -21,6 +21,11 @@ CONFIG_POR_DEFECTO = {
     "altura_video_web": 640,
     "crf_video_web": 31,
     "nombre_excel": "Estudio de mercado - Instagram.xlsx",
+    # busqueda de referentes (fase 0)
+    "reels_promedio": 12,        # ultimos reels con que se calcula la media de la cuenta
+    "reels_seleccion": 80,       # ultimos reels entre los que se eligen los del estudio
+    "er_pagado": 1.5,            # por debajo de este ER (%) el reel se trata como pagado
+    "min_referentes_ingles": 6,  # de los referentes_esperados, cuantos al menos en ingles
 }
 
 
@@ -53,6 +58,29 @@ def config(est):
 
 def carpeta_web(est):
     return os.path.join(est, "_web")
+
+
+def ruta_referentes(est):
+    return os.path.join(est, "referentes.json")
+
+
+def lista_referentes(est):
+    """referentes.json: el brief de la busqueda y las cuentas candidatas."""
+    datos = jload(ruta_referentes(est)) or {}
+    datos.setdefault("brief", {})
+    datos.setdefault("referentes", [])
+    return datos
+
+
+def ficha_cuenta(lista, cuenta=None, carpeta=None):
+    """Entrada de referentes.json por handle o por carpeta (None si no esta)."""
+    cuenta = (cuenta or "").lstrip("@").lower()
+    for r in lista["referentes"]:
+        if cuenta and (r.get("cuenta") or "").lower() == cuenta:
+            return r
+        if carpeta and r.get("carpeta") == carpeta:
+            return r
+    return None
 
 
 def referentes(est):
@@ -109,9 +137,10 @@ def ytdlp():
     r = shutil.which("yt-dlp")
     if r:
         return r
-    alt = os.path.join(os.path.dirname(sys.executable), "Scripts", "yt-dlp.exe")
-    if os.path.exists(alt):
-        return alt
+    base = os.path.dirname(sys.executable)
+    for alt in (os.path.join(base, "Scripts", "yt-dlp.exe"), os.path.join(base, "yt-dlp")):
+        if os.path.exists(alt):
+            return alt
     sys.exit("No encuentro yt-dlp. Instalalo con:  python -m pip install yt-dlp")
 
 

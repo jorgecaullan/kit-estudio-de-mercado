@@ -27,8 +27,9 @@ def main():
     print("Herramientas externas:")
     ok("ffmpeg", shutil.which("ffmpeg") or _winget_ffmpeg(),
        "winget install --id Gyan.FFmpeg --exact --accept-package-agreements")
-    ok("yt-dlp", shutil.which("yt-dlp") or os.path.exists(
-        os.path.join(os.path.dirname(sys.executable), "Scripts", "yt-dlp.exe")),
+    base = os.path.dirname(sys.executable)
+    ok("yt-dlp", shutil.which("yt-dlp") or any(os.path.exists(os.path.join(base, *p)) for p in (
+        ("Scripts", "yt-dlp.exe"), ("yt-dlp",))),
        "python -m pip install yt-dlp")
 
     print("\nPaquetes de Python:")

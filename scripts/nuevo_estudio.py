@@ -40,8 +40,8 @@ def main():
     cfg["_kit"] = c.KIT
     c.jdump(os.path.join(destino, "estudio.json"), cfg)
 
-    shutil.copy(os.path.join(c.PLANTILLAS, "familias.json"),
-                os.path.join(destino, "familias.json"))
+    for plantilla in ("familias.json", "referentes.json"):
+        shutil.copy(os.path.join(c.PLANTILLAS, plantilla), os.path.join(destino, plantilla))
 
     reglas = open(os.path.join(c.PLANTILLAS, "CLAUDE.md"), encoding="utf-8").read()
     reglas = reglas.replace("{{KIT}}", c.KIT.replace("\\", "/"))
@@ -50,8 +50,10 @@ def main():
     print("Estudio creado en:", destino)
     print("  estudio.json   configuracion (titulo, nº de referentes, modelo de whisper)")
     print("  familias.json  taxonomia de tipos de contenido, vacia")
+    print("  referentes.json  el brief y las cuentas candidatas de la busqueda")
     print("  CLAUDE.md      las reglas del flujo, para la sesion de Claude")
-    print(f"\nAbre esa carpeta con Claude y pasale los links del primer referente.")
+    print("\nAbre esa carpeta con Claude y cuentale que buscas y como quieres posicionarte;"
+          "\no, si ya tienes los referentes, pasale los links del primero.")
 
 
 if __name__ == "__main__":

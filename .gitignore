@@ -7,3 +7,4 @@ __pycache__/
 *.xlsx
 *.mp4
 *.wav
+.venv/
