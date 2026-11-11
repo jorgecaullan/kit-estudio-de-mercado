@@ -5,6 +5,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import comun as c
+import metricas as m
 from comun import coma, e, fecha_larga, jload, miles
 
 BASE = ""   # carpeta del estudio: la fija main()
@@ -13,6 +14,9 @@ WEB = ""
 
 def recoger():
     familias = jload(os.path.join(BASE, "familias.json")) or {}
+    # clasificaciones opcionales para los graficos de conclusiones: {"Carpeta/SHORTCODE": "tipo"}
+    ganchos = jload(os.path.join(BASE, "ganchos.json")) or {}
+    ctas = jload(os.path.join(BASE, "ctas.json")) or {}
     lista = c.lista_referentes(BASE)
     refs = []
     for d in sorted(os.listdir(BASE)):
@@ -42,6 +46,8 @@ def recoger():
                 "guion": fi.get("guion_es") or v.get("guion_crudo", ""),
                 "nota": fi.get("nota", ""), "autor": fi.get("autor", ""),
                 "familia": familias.get(f"{d}/{sc}", ""),
+                "gancho": ganchos.get(f"{d}/{sc}", ""),
+                "cta": ctas.get(f"{d}/{sc}", ""),
                 "idioma": fi.get("idioma_original", ""),
                 "views": vw, "likes": likes, "coms": coms,
                 "er": round((likes + coms) / vw * 100, 2) if (vw and not ocultos) else None,
@@ -125,20 +131,126 @@ def conclusiones(refs):
            miles(int(med([v["views"] or 0 for v in propios]))),
            f"{len(propios)} videos · ER medio {coma(er_medio(propios))} %")]
 
+    def veces(v, r):
+        vp = (r["metricas"] or {}).get("views_promedio")
+        return v["views"] / vp if (vp and v["views"]) else None
+
+    def agrupar(campo):
+        grupos = {}
+        for r in refs:
+            for v in r["videos"]:
+                if v[campo]:
+                    grupos.setdefault(v[campo], []).append((v, r))
+        return grupos
+
+    # D — cuántas veces supera la media de su cuenta cada tipo de gancho (ganchos.json)
+    fd = []
+    for k, par in agrupar("gancho").items():
+        xs = [x for x in (veces(v, r) for v, r in par) if x]
+        if not xs:
+            continue
+        x = med(xs)
+        fd.append((f"{k} ({len(par)})", x, "×" + coma(x, 1),
+                   f"{len(par)} videos de {len({r['carpeta'] for _, r in par})} cuentas"
+                   f" · ER medio {coma(er_medio([v for v, _ in par]))} %"))
+    fd.sort(key=lambda x: -x[1])
+
+    # E — comentarios por cada 100 likes según la llamada a la acción (ctas.json)
+    fe = []
+    for k, par in agrupar("cta").items():
+        ratios = [v["coms"] / v["likes"] * 100 for v, _ in par if v["likes"]]
+        if not ratios:
+            continue
+        x = med(ratios)
+        xs = [x for x in (veces(v, r) for v, r in par) if x]
+        fe.append((f"{k} ({len(par)})", x, coma(x, 0),
+                   f"{len(par)} videos · supera la media de su cuenta ×{coma(med(xs), 1)} (mediana)"
+                   f" · ER medio {coma(er_medio([v for v, _ in par]))} %"))
+    fe.sort(key=lambda x: -x[1])
+
+    # F — tasa de aciertos: % de los últimos reels de cada cuenta que dobla su media
+    cfg = c.config(BASE)
+    ff = []
+    for r in refs:
+        reels = (jload(os.path.join(BASE, r["carpeta"], "reels.json")) or {}).get("reels") or {}
+        ventana = m.cronologia(list(reels.values()))[:cfg["reels_seleccion"]]
+        validos = [x for x in ventana if x.get("views") and not m.motivo_pagado(x, cfg["er_pagado"])]
+        if len(validos) < cfg["reels_promedio"]:
+            continue
+        media_v = m.media([x["views"] for x in validos])
+        aciertos = sum(x["views"] >= 2 * media_v for x in validos)
+        dias = max(1, (ventana[0]["fecha"] - ventana[-1]["fecha"]) / 86400)
+        orden = sorted((x["views"] for x in validos), reverse=True)
+        top = sum(orden[:max(1, len(orden) // 10)]) / sum(orden) * 100
+        pct = aciertos / len(validos) * 100
+        ff.append((f"{r['nombre']} · {coma(len(ventana) / dias * 7, 1)}/sem", pct, coma(pct, 0) + " %",
+                   f"{aciertos} de {len(validos)} reels doblan su media de {miles(int(media_v))} views"
+                   f" · su 10 % mejor se lleva el {coma(top, 0)} % de las views"))
+    ff.sort(key=lambda x: -x[1])
+
     peor = fb[-1]
     # Textos escritos a mano: cada estudio puede traer los suyos en conclusiones.json
-    # (titulo, intro, graficos.{alcance,familias,autor}.{titulo,sub,nota}, hallazgos).
-    # Lo que falte usa los textos de abajo.
+    # (titulo, intro, graficos.<clave>.{titulo,sub,nota}, hallazgos) y elegir qué gráficos
+    # salen y en qué orden con "orden_graficos". Lo que falte usa los textos de abajo.
     t = jload(os.path.join(BASE, "conclusiones.json")) or {}
     g = t.get("graficos") or {}
 
     def gt(clave, campo, defecto):
         return (g.get(clave) or {}).get(campo, defecto)
 
+    # clave: (filas, ancho de etiqueta, título, subtítulo y nota por defecto)
+    graficos = {
+        "alcance": (fa, "150px", "Tener seguidores no es tener alcance",
+                    "Views del mejor video de cada referente, como porcentaje de sus seguidores.",
+                    "ClassPass tiene 100 veces más seguidores que NFIT y llega a 40 veces menos gente en proporción."),
+        "familias": (fb, "230px", "Explicar el producto es lo que peor funciona",
+                     "Engagement rate medio por tipo de contenido. Entre paréntesis, cuántos videos hay de cada tipo.",
+                     "«Humor» son solo 2 videos, los dos de Boxmagic: el dato es demasiado pequeño para sacar conclusiones."),
+        "autor": (fc, "190px", "El contenido que más llega no lo publican ellos",
+                  "Views medianas según quién sube el video: la marca o un gimnasio, atleta o medio.",
+                  "Pasa en cinco de los diez referentes: su video más visto sale de otra cuenta."),
+        "ganchos": (fd, "230px", "Cómo empiezan los videos que más superan su media",
+                    "Cuántas veces supera cada video las views promedio de su cuenta (mediana), según el tipo de gancho. Entre paréntesis, cuántos videos hay de cada tipo.",
+                    ""),
+        "ctas": (fe, "190px", "Lo que pide el video al final",
+                 "Comentarios por cada 100 likes (mediana), según la llamada a la acción. Entre paréntesis, cuántos videos la usan.",
+                 ""),
+        "aciertos": (ff, "200px", "Quién acierta más a menudo",
+                     "Porcentaje de los últimos reels de cada cuenta que dobla sus views medias, sin los pagados. Junto al nombre, cuántos reels sube por semana.",
+                     ""),
+    }
+    claves = [k for k in t.get("orden_graficos") or ["alcance", "familias", "autor"]
+              if k in graficos and graficos[k][0]]
+
+    def nota_grafico(clave):
+        return bloque_nota(f"conclusiones/{clave}", f"nc-{clave}",
+                           "Conclusiones · " + gt(clave, "titulo", graficos[clave][2]),
+                           "Qué me dice este gráfico…")
+
+    def figura(clave):
+        filas, ancho, titulo, sub, nota = graficos[clave]
+        return f"""
+    <figure class="chart">
+      <figcaption>{e(gt(clave, 'titulo', titulo))}</figcaption>
+      <p class="chart-sub">{e(gt(clave, 'sub', sub))}</p>
+      {barras(filas, ancho_lab=ancho, nota=gt(clave, 'nota', nota))}
+      {nota_grafico(clave)}
+    </figure>"""
+
+    if "autor" in claves:
+        tercera = ("Publicados por terceros", str(len(terceros)))
+    else:
+        xs = [x for x in (veces(v, r) for r in refs for v in r["videos"]) if x]
+        tercera = ("Veces sobre su media (mediana)", "×" + coma(med(xs), 1) if xs else "—")
+
     if t.get("hallazgos"):
         hallazgos = ('<div class="hallazgos">' + "".join(
-            f'<article><h3>{e(h["titulo"])}</h3><p>{e(h["texto"])}</p></article>'
-            for h in t["hallazgos"]) + "</div>")
+            f'<article><h3>{e(h["titulo"])}</h3><p>{e(h["texto"])}</p>'
+            + bloque_nota(f"conclusiones/hallazgo-{i}", f"nc-hallazgo-{i}",
+                          "Hallazgo · " + h["titulo"],
+                          "¿Estás de acuerdo? Qué harías con esto…")
+            + '</article>'
+            for i, h in enumerate(t["hallazgos"], 1)) + "</div>")
     else:
         hallazgos = f"""<div class="hallazgos">
     <article>
@@ -178,43 +290,37 @@ def conclusiones(refs):
   <header class="conclu-head">
     <h2>{e(t.get('titulo', 'Lo que dicen los 49 videos'))}</h2>
     <p>{e(t.get('intro', 'Tres cosas se repiten en los diez referentes y ninguna tiene que ver con el tamaño de la cuenta.'))}</p>
+    {bloque_nota("conclusiones/general", "nc-general", "Conclusiones · nota general",
+                 "Qué conclusiones saco yo del estudio…", rotulo="Notas sobre las conclusiones")}
   </header>
 
   <dl class="global cifras">
     <div><dt>Referentes</dt><dd>{len(refs)}</dd></div>
     <div><dt>Videos</dt><dd>{len(vids)}</dd></div>
-    <div><dt>Publicados por terceros</dt><dd>{len(terceros)}</dd></div>
+    <div><dt>{e(tercera[0])}</dt><dd>{tercera[1]}</dd></div>
     <div><dt>ER medio del estudio</dt><dd>{coma(er_medio(con_er))} %</dd></div>
   </dl>
 
-  <div class="charts">
-    <figure class="chart">
-      <figcaption>{e(gt('alcance', 'titulo', 'Tener seguidores no es tener alcance'))}</figcaption>
-      <p class="chart-sub">{e(gt('alcance', 'sub', 'Views del mejor video de cada referente, como porcentaje de sus seguidores.'))}</p>
-      {barras(fa, ancho_lab="150px",
-              nota=gt('alcance', 'nota', 'ClassPass tiene 100 veces más seguidores que NFIT y llega a 40 veces menos gente en proporción.'))}
-    </figure>
-
-    <figure class="chart">
-      <figcaption>{e(gt('familias', 'titulo', 'Explicar el producto es lo que peor funciona'))}</figcaption>
-      <p class="chart-sub">{e(gt('familias', 'sub', 'Engagement rate medio por tipo de contenido. Entre paréntesis, cuántos videos hay de cada tipo.'))}</p>
-      {barras(fb, ancho_lab="230px",
-              nota=gt('familias', 'nota', '«Humor» son solo 2 videos, los dos de Boxmagic: el dato es demasiado pequeño para sacar conclusiones.'))}
-    </figure>
-
-    <figure class="chart">
-      <figcaption>{e(gt('autor', 'titulo', 'El contenido que más llega no lo publican ellos'))}</figcaption>
-      <p class="chart-sub">{e(gt('autor', 'sub', 'Views medianas según quién sube el video: la marca o un gimnasio, atleta o medio.'))}</p>
-      {barras(fc, ancho_lab="190px",
-              nota=gt('autor', 'nota', 'Pasa en cinco de los diez referentes: su video más visto sale de otra cuenta.'))}
-    </figure>
+  <div class="charts">{"".join(figura(k) for k in claves)}
   </div>
 
   {hallazgos}
 </section>"""
 
 
-def tarjeta(v, er_max):
+def bloque_nota(doc, campo_id, titulo, placeholder, rotulo="Mis notas", filas=3, extra=""):
+    """Desplegable de notas que se guarda en la db como documento `doc`.
+    `titulo` es el contexto que se ve en el panel de notas."""
+    return f"""<details class="disc edit" data-doc="{e(doc)}" data-titulo="{e(titulo)}">
+      <summary>{e(rotulo)} <span class="dot" hidden aria-label="tiene notas"></span></summary>
+      <div class="disc-in">
+        <textarea class="campo" rows="{filas}" data-campo="notas"
+                  id="{e(campo_id)}" placeholder="{e(placeholder)}"></textarea>{extra}
+      </div>
+    </details>"""
+
+
+def tarjeta(v, er_max, nombre=""):
     pct = min(100, (v["er"] or 0) / er_max * 100) if er_max else 0
     media = f"media/{v['carpeta']}/{v['sc']}"
     dur = f"{v['dur']//60}:{v['dur']%60:02d}" if v["dur"] else ""
@@ -244,12 +350,13 @@ def tarjeta(v, er_max):
     return f"""
 <article class="card" data-views="{v['views'] or 0}" data-er="{v['er'] or 0}"
          data-fecha="{v['fecha'] or 0}" data-likes="{v['likes']}"
-         data-coms="{v['coms']}" data-dur="{v['dur'] or 0}">
+         data-coms="{v['coms']}" data-dur="{v['dur'] or 0}"
+         data-media="{e(media)}" data-ig="{e(v['url'])}" data-ref="{e(nombre)}">
   <div class="screen">
-    <video class="clip" preload="none" playsinline controls
-           poster="{media}.jpg" aria-label="{e(v['titulo'])}">
-      <source src="{media}.mp4" type="video/mp4">
-    </video>
+    <button type="button" class="abrir" aria-label="Ver «{e(v['titulo'])}» con el guion">
+      <img class="clip" src="{media}.jpg" alt="" loading="lazy" decoding="async">
+      <span class="play" aria-hidden="true"></span>
+    </button>
     {f'<span class="dur">{dur}</span>' if dur else ''}
   </div>
   <div class="body">
@@ -257,6 +364,10 @@ def tarjeta(v, er_max):
     <p class="formato">{e(v['formato'])}</p>
     <h3>{e(v['titulo'])}</h3>
     <p class="meta"><time>{fecha_larga(v['fecha'])}</time> · <a href="{e(v['url'])}" target="_blank" rel="noopener">ver en Instagram</a>{f' · <span title="Views de este video entre las views promedio de la cuenta">×{coma(v["veces"], 1)} su media</span>' if v.get('veces') else ''}</p>
+    <p class="acciones">
+      <button type="button" class="btn" data-copiar="link">Copiar link</button>
+      <button type="button" class="btn" data-copiar="guion">Copiar guion</button>
+    </p>
 
     <dl class="stats">
       <div><dt>Views</dt><dd class="big">{miles(v['views'])}</dd></div>
@@ -268,13 +379,9 @@ def tarjeta(v, er_max):
 
     <details class="disc"><summary>Resumen</summary><div class="disc-in"><p>{e(v['resumen'])}</p>{nota}</div></details>
     <details class="disc"><summary>Guion completo</summary><div class="disc-in"><p class="guion">{e(v['guion'])}</p></div></details>
-    <details class="disc edit" data-doc="notas/{e(clave)}">
-      <summary>Mis notas <span class="dot" hidden aria-label="tiene notas"></span></summary>
-      <div class="disc-in">
-        <textarea class="campo" rows="4" data-campo="notas"
-                  id="n-{e(clave)}" placeholder="Qué me llevo de este video…"></textarea>
-      </div>
-    </details>
+    {bloque_nota(f"notas/{clave}", f"n-{clave}", f"{nombre} · {v['titulo']}",
+                 "Qué me llevo de este video…", filas=4,
+                 extra='<button type="button" class="btn a-nota" disabled>Copiar el guion en mi nota</button>')}
   </div>
 </article>"""
 
@@ -302,11 +409,11 @@ def seccion(r, er_max):
     er_med = sum(ers) / len(ers) if ers else 0
     web = (f'<a class="web" href="{e(r["web"])}" target="_blank" rel="noopener">'
            f'{e(r["web"].replace("https://", "").replace("http://", "").rstrip("/"))}</a>') if r["web"] else ""
-    cards = "".join(tarjeta(v, er_max) for v in r["videos"])
+    cards = "".join(tarjeta(v, er_max, r["nombre"]) for v in r["videos"])
     cid = e(r["carpeta"])
     return f"""
 <section class="ref" id="{e(r['carpeta'].lower())}">
-  <header class="ref-head" data-doc="cuentas/{cid}">
+  <header class="ref-head" data-doc="cuentas/{cid}" data-titulo="{e(r['nombre'])} · observaciones de la cuenta">
     <div class="ref-id">
       <h2>{e(r['nombre'])}</h2>
       <p class="handle"><a href="https://www.instagram.com/{e(r['cuenta'])}/" target="_blank" rel="noopener">@{e(r['cuenta'])}</a></p>
@@ -355,6 +462,7 @@ CSS = """
   --data:#3987e5; --track:#32332F; --ok:#199e70; color-scheme:dark;
 }
 *{box-sizing:border-box}
+[hidden]{display:none !important}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.55;
      -webkit-font-smoothing:antialiased}
 .wrap{max-width:1580px;margin:0 auto;
@@ -460,7 +568,14 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;
       overflow:hidden;display:flex;flex-direction:column;min-width:0}
 .screen{position:relative;background:#000;aspect-ratio:9/16;max-width:100%}
+.abrir{all:unset;display:block;width:100%;height:100%;cursor:pointer;position:relative}
+.abrir:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
 .clip{width:100%;height:100%;object-fit:cover;display:block}
+.play{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;
+      border-radius:50%;background:rgba(0,0,0,.55);transition:transform .15s,background .15s}
+.play::after{content:"";position:absolute;left:23px;top:18px;border-style:solid;
+             border-width:11px 0 11px 18px;border-color:transparent transparent transparent #fff}
+.abrir:hover .play{background:rgba(0,0,0,.75);transform:scale(1.06)}
 .dur{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.72);color:#fff;
      font-family:var(--mono);font-size:.72rem;padding:1px 6px;border-radius:4px;
      pointer-events:none}
@@ -475,6 +590,53 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .card h3{font-size:1.02rem;font-weight:600;line-height:1.3}
 .meta{margin:0;font-size:.8rem;color:var(--ink-2)}
 .meta a{text-decoration:none}
+.acciones{margin:0;display:flex;flex-wrap:wrap;gap:6px}
+.btn{font-family:var(--body);font-size:.76rem;color:var(--ink-2);background:var(--surface);
+     border:1px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer;
+     text-decoration:none;line-height:1.5}
+.btn:hover:not(:disabled){color:var(--accent);border-color:var(--accent)}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.ok{color:var(--ok);border-color:var(--ok)}
+.a-nota{margin-top:8px}
+
+/* visor: video grande + guion o notas al lado */
+body:has(.visor[open]){overflow:hidden}
+.visor{border:0;padding:0;margin:auto;background:var(--surface);color:var(--ink);
+       width:min(1500px,calc(100vw - 32px));height:min(920px,calc(100dvh - 32px));
+       border-radius:12px;overflow:hidden}
+.visor[open]{display:grid;grid-template-columns:auto minmax(0,1fr)}
+.visor::backdrop{background:rgba(8,9,8,.78)}
+.vs-video{background:#000;height:100%;aspect-ratio:9/16;max-width:55vw}
+.vs-video video{width:100%;height:100%;display:block;object-fit:contain;background:#000}
+.vs-lado{display:flex;flex-direction:column;min-width:0;min-height:0;padding:20px 24px 0}
+.vs-head{display:flex;gap:14px;align-items:flex-start;justify-content:space-between}
+.vs-id{min-width:0}
+.vs-ref{margin:0;font-size:.72rem;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-3)}
+.vs-head h2{font-size:clamp(1.15rem,2.2vw,1.55rem);font-weight:700;margin-top:3px}
+.vs-cerrar{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);
+           background:var(--sunk);color:var(--ink);font-size:1.4rem;line-height:1;cursor:pointer}
+.vs-cerrar:hover{border-color:var(--accent);color:var(--accent)}
+.vs-cerrar:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vs-acc{margin-top:12px}
+.vs-tabs{display:flex;gap:4px;margin-top:16px;border-bottom:1px solid var(--line)}
+.vs-tabs button{font-family:var(--body);font-size:.88rem;font-weight:600;color:var(--ink-3);
+                background:none;border:0;border-bottom:2px solid transparent;
+                padding:8px 12px;margin-bottom:-1px;cursor:pointer}
+.vs-tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.vs-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.vs-panel{flex:1;min-height:0;overflow-y:auto;padding:18px 0 24px}
+.vs-guion{margin:0;font-size:1.12rem;line-height:1.75;white-space:pre-wrap;text-wrap:pretty;
+          max-width:68ch}
+.vs-notas .disc-in{padding:0;height:100%;display:flex;flex-direction:column}
+.vs-notas .campo{flex:1;min-height:16em;font-size:1.05rem;line-height:1.7;resize:none}
+@media (max-width:760px){
+  .visor{width:100vw;height:100dvh;max-width:none;max-height:none;border-radius:0}
+  .visor[open]{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  .vs-video{height:auto;max-height:52dvh;width:100%;max-width:none;aspect-ratio:auto}
+  .vs-video video{max-height:52dvh}
+  .vs-lado{padding:14px 16px 0}
+}
 
 .stats{display:flex;gap:16px;margin:4px 0 0;padding-top:10px;border-top:1px solid var(--line)}
 .stats div{min-width:0}
@@ -508,6 +670,26 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .edit summary{color:var(--ink-2)}
 .edit summary:hover{color:var(--accent)}
 
+.conclu-head .edit,.chart .edit,.hallazgos .edit{margin-top:12px}
+.cuenta-notas{font-family:var(--mono);font-size:.74rem;color:var(--accent)}
+.panel-notas{border-bottom:1px solid var(--line);padding-block:14px}
+.panel-notas>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:8px}
+.panel-notas>summary::-webkit-details-marker{display:none}
+.panel-notas>summary::before{content:"+";font-family:var(--mono);color:var(--accent);width:10px}
+.panel-notas[open]>summary::before{content:"−"}
+.panel-notas>summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+.pn-tit{font-family:var(--display);font-weight:600;font-size:1.05rem}
+.pn-n{font-family:var(--mono);font-size:.8rem;color:var(--ink-3)}
+.pn-sub{margin:6px 0 14px;font-size:.84rem;color:var(--ink-2)}
+.pn-lista{list-style:none;margin:0;padding:0;display:grid;gap:12px;
+          grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.pn-lista li{background:var(--surface);border:1px solid var(--line);border-radius:10px;
+             padding:12px 14px;min-width:0;display:flex;flex-direction:column;gap:6px}
+.pn-ctx{margin:0;font-size:.78rem;font-weight:600}
+.pn-ctx a{text-decoration:none}
+.pn-txt{margin:0;font-size:.88rem;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.pn-meta{margin:0;font-size:.72rem;color:var(--ink-3);font-family:var(--mono)}
+.pn-vacio{margin:0;font-size:.84rem;color:var(--ink-3)}
 footer{border-top:1px solid var(--line);background:var(--surface)}
 footer .wrap{padding-block:22px 30px;font-size:.8rem;color:var(--ink-3)}
 footer p{margin:0 0 4px}
@@ -542,6 +724,122 @@ try {
   if (guardado && ORDENES[guardado]) { sel.value = guardado; ordenar(guardado) }
 } catch (_) {}
 
+// --- copiar al portapapeles --------------------------------------------
+function guionDe(card){
+  var g = card.querySelector('.guion');
+  return g ? g.textContent.trim() : '';
+}
+
+async function copiar(texto){
+  try { await navigator.clipboard.writeText(texto); return true } catch (_) {}
+  try {                                         // por si el iframe no deja usar la API
+    var t = document.createElement('textarea');
+    t.value = texto; t.setAttribute('readonly', '');
+    t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    var ok = document.execCommand('copy');
+    t.remove(); return ok;
+  } catch (_) { return false }
+}
+
+function avisa(btn, ok){
+  if (!btn.dataset.txt) btn.dataset.txt = btn.textContent;
+  btn.textContent = ok ? 'Copiado' : 'No se pudo copiar';
+  btn.classList.toggle('ok', ok);
+  clearTimeout(btn._t);
+  btn._t = setTimeout(function(){ btn.textContent = btn.dataset.txt; btn.classList.remove('ok') }, 1600);
+}
+
+var visor = document.getElementById('visor');
+var tarjetaAbierta = null;
+
+document.addEventListener('click', async function(ev){
+  var b = ev.target.closest('[data-copiar]'); if (!b) return;
+  var card = b.closest('.card') || tarjetaAbierta; if (!card) return;
+  var texto = b.dataset.copiar === 'link' ? card.dataset.ig : guionDe(card);
+  avisa(b, !!texto && await copiar(texto));
+});
+
+// --- copiar el guion dentro de la nota -----------------------------------
+document.addEventListener('click', function(ev){
+  var b = ev.target.closest('.a-nota'); if (!b || b.disabled) return;
+  var card = b.closest('.card') || tarjetaAbierta; if (!card) return;
+  var campo = b.parentNode.querySelector('.campo'); if (!campo || campo.readOnly) return;
+  var guion = guionDe(card); if (!guion) return;
+  var actual = campo.value.replace(/\\s+$/, '');
+  campo.value = actual ? actual + '\\n\\n— Guion —\\n' + guion : guion;
+  campo.dispatchEvent(new Event('input', {bubbles: true}));   // se guarda como si lo escribieras
+  campo.focus();
+  campo.setSelectionRange(campo.value.length, campo.value.length);
+});
+
+// --- visor: video grande con el guion o las notas al lado ------------------
+var clip = document.getElementById('vs-clip');
+var panelNotas = document.getElementById('vs-p-notas');
+var notasPrestadas = null, notasOrigen = null;
+
+function pestana(cual){
+  ['guion', 'notas'].forEach(function(p){
+    var t = document.getElementById('vs-t-' + p);
+    t.setAttribute('aria-selected', String(p === cual));
+    t.tabIndex = p === cual ? 0 : -1;
+    document.getElementById('vs-p-' + p).hidden = p !== cual;
+  });
+  try { localStorage.setItem('visor-pestana', cual) } catch (_) {}
+}
+document.querySelectorAll('.vs-tabs [data-pestana]').forEach(function(t){
+  t.addEventListener('click', function(){ pestana(t.dataset.pestana) });
+  t.addEventListener('keydown', function(ev){
+    if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+    var otra = t.dataset.pestana === 'guion' ? 'notas' : 'guion';
+    pestana(otra); document.getElementById('vs-t-' + otra).focus();
+  });
+});
+
+function abrirVisor(card){
+  tarjetaAbierta = card;
+  document.getElementById('vs-ref').textContent = card.dataset.ref || '';
+  document.getElementById('vs-tit').textContent = card.querySelector('h3').textContent;
+  document.getElementById('vs-ig').href = card.dataset.ig;
+  var guion = guionDe(card);
+  document.getElementById('vs-guion').textContent = guion || 'Este video no tiene guion.';
+
+  // las notas son las mismas de la tarjeta: se mueven al visor y vuelven al cerrar
+  var nota = card.querySelector('details.edit[data-doc] .disc-in');
+  if (nota){ notasOrigen = nota.parentNode; notasPrestadas = nota; panelNotas.appendChild(nota) }
+
+  clip.poster = card.dataset.media + '.jpg';
+  clip.src = card.dataset.media + '.mp4';
+  var guardada = null;
+  try { guardada = localStorage.getItem('visor-pestana') } catch (_) {}
+  pestana(guardada === 'notas' ? 'notas' : 'guion');
+  visor.showModal();
+  var p = clip.play(); if (p && p.catch) p.catch(function(){});
+}
+
+function alCerrar(){
+  clip.pause(); clip.removeAttribute('src'); clip.load();
+  if (notasPrestadas && notasOrigen){
+    var c = notasPrestadas.querySelector('.campo');
+    if (c && document.activeElement === c) c.blur();   // guarda lo pendiente
+    notasOrigen.appendChild(notasPrestadas);
+    var marca = notasOrigen.querySelector('.dot');
+    if (marca && c) marca.hidden = !c.value.trim();
+  }
+  notasPrestadas = notasOrigen = null;
+  var volver = tarjetaAbierta && tarjetaAbierta.querySelector('.abrir');
+  tarjetaAbierta = null;
+  if (volver) volver.focus({preventScroll: true});
+}
+
+document.addEventListener('click', function(ev){
+  var b = ev.target.closest('.abrir'); if (!b) return;
+  abrirVisor(b.closest('.card'));
+});
+document.getElementById('vs-cerrar').addEventListener('click', function(){ visor.close() });
+visor.addEventListener('close', alCerrar);
+visor.addEventListener('click', function(ev){ if (ev.target === visor) visor.close() });  // clic fuera
+
 // --- estado de guardado ----------------------------------------------
 var estado = document.getElementById('estado');
 var borrar;
@@ -555,6 +853,7 @@ function marcar(s, txt){
 
 function soloLectura(motivo){
   document.querySelectorAll('.campo').forEach(function(c){ c.readOnly = true });
+  document.querySelectorAll('.a-nota').forEach(function(b){ b.disabled = true });
   marcar('', motivo);
 }
 
@@ -564,6 +863,8 @@ function soloLectura(motivo){
   var db, usuario;
   try { db = await claude.use('db'); usuario = await claude.use('user') } catch (_) {}
   if (!db){ soloLectura('sin guardado en esta vista'); return; }
+  var miId = null;
+  try { if (usuario) miId = await usuario.id() } catch (_) {}
 
   var puedeEscribir = true;
   try { if (usuario && (await usuario.can('data.write')) === false) puedeEscribir = false } catch (_) {}
@@ -574,12 +875,93 @@ function soloLectura(motivo){
   }, 10000);
 
   // nodos por ruta de documento
-  var nodos = {};
-  document.querySelectorAll('[data-doc]').forEach(function(el){ nodos[el.dataset.doc] = el });
+  var nodos = {}, orden = {}, campos = {};
+  document.querySelectorAll('[data-doc]').forEach(function(el, i){
+    nodos[el.dataset.doc] = el; orden[el.dataset.doc] = i;
+    campos[el.dataset.doc] = Array.prototype.slice.call(el.querySelectorAll('.campo'));
+  });
+
+  // --- panel con todas las notas ---
+  var docs = {};                       // coleccion -> {ruta: datos}
+  var lista = document.getElementById('pn-lista');
+  var vacio = document.getElementById('pn-vacio');
+  var cuentaNav = document.getElementById('n-notas');
+  var cuentaPanel = document.getElementById('pn-n');
+  var panel = document.getElementById('notas');
+  var pendiente, turno = 0;
+
+  function abrir(ruta){
+    var el = nodos[ruta]; if (!el) return;
+    var d = el.matches('details') ? el : el.querySelector('details.edit');
+    if (!d) return;
+    d.open = true;
+    d.scrollIntoView({block: 'center', behavior: 'smooth'});
+    var c = d.querySelector('.campo');
+    if (c) setTimeout(function(){ c.focus({preventScroll: true}) }, 400);
+  }
+
+  function fechaCorta(ms){
+    try {
+      return new Date(ms).toLocaleString('es', {day: 'numeric', month: 'short',
+                                                hour: '2-digit', minute: '2-digit'});
+    } catch (_) { return '' }
+  }
+
+  async function pintaPanel(){
+    var mio = ++turno;
+    var notas = [];
+    Object.keys(docs).forEach(function(col){
+      Object.keys(docs[col]).forEach(function(ruta){
+        var d = docs[col][ruta];
+        var txt = d && d.notas ? String(d.notas).trim() : '';
+        if (txt && nodos[ruta]) notas.push({ruta: ruta, txt: txt, autor: d.autor || null,
+                                             editado: typeof d.editado === 'number' ? d.editado : 0});
+      });
+    });
+    notas.sort(function(a, b){ return (b.editado - a.editado) || (orden[a.ruta] - orden[b.ruta]) });
+
+    var ids = notas.map(function(x){ return x.autor }).filter(function(x, i, a){
+      return x && a.indexOf(x) === i;
+    });
+    var perfiles = {};
+    if (usuario && ids.length){ try { perfiles = await usuario.profiles(ids) } catch (_) {} }
+    if (mio !== turno) return;          // llego otro snapshot mientras tanto
+
+    var n = notas.length;
+    cuentaNav.textContent = n ? String(n) : '';
+    cuentaPanel.textContent = n ? '(' + n + ')' : '';
+    vacio.hidden = n > 0;
+    lista.replaceChildren();
+    notas.forEach(function(x){
+      var li = document.createElement('li');
+      var ctx = document.createElement('p'); ctx.className = 'pn-ctx';
+      var a = document.createElement('a'); a.href = '#';
+      a.textContent = nodos[x.ruta].dataset.titulo || x.ruta;
+      a.addEventListener('click', function(ev){ ev.preventDefault(); abrir(x.ruta) });
+      ctx.appendChild(a);
+      var p = document.createElement('p'); p.className = 'pn-txt'; p.textContent = x.txt;
+      li.appendChild(ctx); li.appendChild(p);
+      var partes = [];
+      if (x.autor){
+        var pf = perfiles[x.autor];
+        partes.push(pf && pf.isMe ? 'tú' : ((pf && pf.name) || 'alguien'));
+      }
+      if (x.editado) partes.push(fechaCorta(x.editado));
+      if (partes.length){
+        var m = document.createElement('p'); m.className = 'pn-meta';
+        m.textContent = partes.join(' · ');
+        li.appendChild(m);
+      }
+      lista.appendChild(li);
+    });
+  }
+  function programaPanel(){ clearTimeout(pendiente); pendiente = setTimeout(pintaPanel, 150) }
+
+  document.getElementById('ir-notas').addEventListener('click', function(){ panel.open = true });
 
   function pinta(ruta, datos){
     var el = nodos[ruta]; if (!el) return;
-    el.querySelectorAll('.campo').forEach(function(c){
+    campos[ruta].forEach(function(c){
       if (c === document.activeElement) return;          // no pisar lo que se escribe
       var v = datos ? datos[c.dataset.campo] : null;
       c.value = (v === null || v === undefined) ? '' : String(v);
@@ -592,7 +974,15 @@ function soloLectura(motivo){
     db.collection(coleccion).onSnapshot(function(snap){
       clearTimeout(espera);
       if (estado.textContent === 'conectando…') marcar('', '');
-      snap.docs.forEach(function(d){ pinta(coleccion + '/' + d.id, d.data()) });
+      if (coleccion === 'notas' && puedeEscribir)
+        document.querySelectorAll('.a-nota').forEach(function(b){ b.disabled = false });
+      docs[coleccion] = {};
+      snap.docs.forEach(function(d){
+        var datos = d.data();
+        docs[coleccion][coleccion + '/' + d.id] = datos;
+        pinta(coleccion + '/' + d.id, datos);
+      });
+      programaPanel();
     }, function(err){
       clearTimeout(espera);
       soloLectura(err.code === 'revoked' ? 'guardado no disponible' : 'error al leer');
@@ -600,6 +990,7 @@ function soloLectura(motivo){
   }
   escucha('cuentas');
   escucha('notas');
+  escucha('conclusiones');
 
   // una escritura cada vez por documento
   var colas = {};
@@ -619,13 +1010,15 @@ function soloLectura(motivo){
 
   function cuerpoDe(el){
     var cuerpo = {};
-    el.querySelectorAll('.campo').forEach(function(c){
+    campos[el.dataset.doc].forEach(function(c){
       var v = c.value.trim();
       if (c.dataset.campo === 'views_promedio'){
         var num = parseInt(v.replace(/[^0-9]/g, ''), 10);
         cuerpo.views_promedio = isNaN(num) ? null : num;
       } else { cuerpo[c.dataset.campo] = v; }
     });
+    cuerpo.autor = miId;                 // quien lo edito por ultima vez (id, nunca el nombre)
+    cuerpo.editado = Date.now();
     return cuerpo;
   }
 
@@ -637,11 +1030,13 @@ function soloLectura(motivo){
       var marca = el.querySelector('.dot');
       if (marca && c.dataset.campo === 'notas') marca.hidden = !c.value.trim();
       clearTimeout(temporizadores[ruta]);
-      temporizadores[ruta] = setTimeout(function(){ guarda(ruta, cuerpoDe(el)) }, 800);
+      temporizadores[ruta] = setTimeout(function(){
+        temporizadores[ruta] = null; guarda(ruta, cuerpoDe(el));
+      }, 800);
     });
     c.addEventListener('blur', function(){
-      if (c.readOnly) return;
-      clearTimeout(temporizadores[ruta]);
+      if (c.readOnly || !temporizadores[ruta]) return;   // solo si hay cambios sin guardar
+      clearTimeout(temporizadores[ruta]); temporizadores[ruta] = null;
       guarda(ruta, cuerpoDe(el));
     });
   });
@@ -666,7 +1061,8 @@ def main():
     completo = len(refs) >= esperados
     bloque_conclu = conclusiones(refs) if completo else ""
 
-    nav = (('<a href="#conclusiones">Conclusiones</a>' if completo else "")
+    nav = ('<a href="#notas" id="ir-notas">Notas <span id="n-notas" class="cuenta-notas"></span></a>'
+           + ('<a href="#conclusiones">Conclusiones</a>' if completo else "")
            + "".join(f'<a href="#{e(r["carpeta"].lower())}">{e(r["nombre"])}</a>' for r in refs))
     cuerpo = "".join(seccion(r, er_max) for r in refs)
 
@@ -706,7 +1102,40 @@ def main():
   </span>
 </div></nav>
 
-<main class="wrap">{bloque_conclu}{cuerpo}</main>
+<main class="wrap">
+<details class="panel-notas" id="notas">
+  <summary><span class="pn-tit">Notas del estudio</span> <span class="pn-n" id="pn-n"></span></summary>
+  <p class="pn-sub">Todo lo anotado en la página, lo más reciente primero. Haz clic en una para ir a ella.</p>
+  <ol class="pn-lista" id="pn-lista"></ol>
+  <p class="pn-vacio" id="pn-vacio">Todavía no hay notas.</p>
+</details>
+{bloque_conclu}{cuerpo}</main>
+
+<dialog class="visor" id="visor" aria-labelledby="vs-tit">
+  <div class="vs-video"><video id="vs-clip" playsinline controls preload="auto"></video></div>
+  <div class="vs-lado">
+    <header class="vs-head">
+      <div class="vs-id">
+        <p class="vs-ref" id="vs-ref"></p>
+        <h2 id="vs-tit"></h2>
+      </div>
+      <button type="button" class="vs-cerrar" id="vs-cerrar" aria-label="Cerrar">×</button>
+    </header>
+    <p class="acciones vs-acc">
+      <a class="btn" id="vs-ig" href="#" target="_blank" rel="noopener">Ver en Instagram</a>
+      <button type="button" class="btn" data-copiar="link">Copiar link</button>
+      <button type="button" class="btn" data-copiar="guion">Copiar guion</button>
+    </p>
+    <div class="vs-tabs" role="tablist" aria-label="Qué ver al lado del video">
+      <button type="button" role="tab" id="vs-t-guion" aria-controls="vs-p-guion" data-pestana="guion">Guion</button>
+      <button type="button" role="tab" id="vs-t-notas" aria-controls="vs-p-notas" data-pestana="notas">Mis notas</button>
+    </div>
+    <div class="vs-panel" role="tabpanel" id="vs-p-guion" aria-labelledby="vs-t-guion">
+      <p class="vs-guion" id="vs-guion"></p>
+    </div>
+    <div class="vs-panel vs-notas" role="tabpanel" id="vs-p-notas" aria-labelledby="vs-t-notas" hidden></div>
+  </div>
+</dialog>
 
 <footer><div class="wrap">
   <p>Engagement rate = (likes + comentarios) ÷ views × 100. Las barras comparan cada video con el ER más alto del estudio ({coma(er_max)} %).</p>

@@ -265,6 +265,19 @@ que es lo que alimenta el gráfico de rendimiento por tipo de contenido:
 Las familias previstas están listadas en `_familias` dentro de ese archivo. Puedes usar
 otras si el estudio lo pide, pero mantén pocas y que no se solapen.
 
+Los gráficos que salen, y en qué orden, los elige `orden_graficos` en `conclusiones.json`.
+Sin esa clave salen `alcance`, `familias` y `autor`. Los disponibles:
+
+- `alcance`: views del mejor video de cada referente, como % de sus seguidores.
+- `familias`: ER medio por tipo de contenido (`familias.json`).
+- `autor`: views medianas según lo publique la propia cuenta u otra.
+- `ganchos`: cuántas veces supera su media cada video según cómo empieza. Clasifica la
+  primera frase del guion en `ganchos.json` (mismo formato que `familias.json`).
+- `ctas`: comentarios por cada 100 likes según la llamada a la acción del caption y del
+  final del guion. Se clasifica en `ctas.json`.
+- `aciertos`: % de los últimos `reels_seleccion` reels de cada cuenta, sin pagados, que
+  dobla su media, con los reels que sube por semana. Sale de `reels.json`, sin clasificar.
+
 Los textos de la sección (título, entradilla, título, subtítulo y nota de cada gráfico, y
 los cuatro hallazgos) se escriben en `conclusiones.json`, en la raíz del estudio. Lo que
 falte usa los textos por defecto de `generar_web.py`, que son los de otro estudio. Las
@@ -275,6 +288,7 @@ compruébalas con los datos antes de publicar.
 {
   "titulo": "Lo que dicen los 50 videos",
   "intro": "…",
+  "orden_graficos": ["ganchos", "familias", "ctas", "aciertos"],
   "graficos": {
     "alcance":  {"titulo": "…", "sub": "…", "nota": "…"},
     "familias": {"titulo": "…", "sub": "…", "nota": "…"},
