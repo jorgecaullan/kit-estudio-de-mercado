@@ -1,0 +1,10 @@
+{
+  "_comentario": "Dificultad de producción de cada video: lo que costaría hacerlo desde cero. Clave: NombreCarpeta/SHORTCODE. Valor: {\"nivel\": …, \"por_que\": …}; por_que es lo que se ve al pasar el ratón sobre el nivel. Alimenta el gráfico de producción frente a resultado y la etiqueta de cada video. Se rellena al final, cuando están todos los referentes.",
+  "_niveles": {
+    "Muy fácil": "Contenido ajeno reaprovechado o una toma a cámara con el móvil, sin más edición que los subtítulos. Se hace en menos de una hora.",
+    "Fácil": "Una persona a cámara con guion y edición ligera: cortes, subtítulos dinámicos, algún rótulo o un inserto suelto.",
+    "Media": "A cámara con montaje de inserciones: capturas o grabación de pantalla, pantalla partida, demo de una herramienta o un diálogo guionizado entre dos.",
+    "Difícil": "Montaje elaborado o algo más que la cámara: b-roll buscado para cada frase, rótulos animados, clip de un podcast propio o de una entrevista.",
+    "Muy difícil": "Necesita producción o terceros: podcast con invitado, evento o taller con público, consultoría en vivo, gráficos animados, recreaciones o equipo de rodaje."
+  }
+}

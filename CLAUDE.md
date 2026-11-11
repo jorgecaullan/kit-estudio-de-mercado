@@ -10,7 +10,7 @@ crear el estudio y seguir trabajando allí:
 python scripts/nuevo_estudio.py "C:/Users/<usuario>/OneDrive/Desktop/<nombre del estudio>"
 ```
 
-Eso crea la carpeta con su `estudio.json`, su `familias.json`, su `referentes.json` y un
+Eso crea la carpeta con su `estudio.json`, su `familias.json`, su `produccion.json`, su `referentes.json` y un
 `CLAUDE.md` con el flujo completo. A partir de ahí se trabaja en esa carpeta, no en esta.
 
 ## Qué hay aquí

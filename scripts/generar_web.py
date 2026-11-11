@@ -17,6 +17,7 @@ def recoger():
     # clasificaciones opcionales para los graficos de conclusiones: {"Carpeta/SHORTCODE": "tipo"}
     ganchos = jload(os.path.join(BASE, "ganchos.json")) or {}
     ctas = jload(os.path.join(BASE, "ctas.json")) or {}
+    produccion = jload(os.path.join(BASE, "produccion.json")) or {}
     lista = c.lista_referentes(BASE)
     refs = []
     for d in sorted(os.listdir(BASE)):
@@ -48,6 +49,8 @@ def recoger():
                 "familia": familias.get(f"{d}/{sc}", ""),
                 "gancho": ganchos.get(f"{d}/{sc}", ""),
                 "cta": ctas.get(f"{d}/{sc}", ""),
+                "produccion": nivel_de(produccion.get(f"{d}/{sc}")),
+                "produccion_por_que": por_que_de(produccion.get(f"{d}/{sc}"), produccion),
                 "idioma": fi.get("idioma_original", ""),
                 "views": vw, "likes": likes, "coms": coms,
                 "er": round((likes + coms) / vw * 100, 2) if (vw and not ocultos) else None,
@@ -98,6 +101,42 @@ def ritmo(carpeta):
         "media": media_v,
         "top10": sum(orden[:max(1, len(orden) // 10)]) / sum(orden) * 100,
     }
+
+
+NIVELES_DEFECTO = ["Muy fácil", "Fácil", "Media", "Difícil", "Muy difícil"]
+
+
+def nivel_de(valor):
+    """produccion.json admite "Nivel" o {"nivel": …, "por_que": …}."""
+    if isinstance(valor, dict):
+        return valor.get("nivel", "")
+    return valor or ""
+
+
+def por_que_de(valor, produccion):
+    """Motivo del nivel; si el video no trae uno, la definición del nivel."""
+    if isinstance(valor, dict) and valor.get("por_que"):
+        return valor["por_que"]
+    defs = produccion.get("_niveles")
+    nivel = nivel_de(valor)
+    return defs.get(nivel, "") if isinstance(defs, dict) else ""
+
+
+def niveles_produccion():
+    """Niveles de produccion.json en su orden (de menos a más esfuerzo)."""
+    n = (jload(os.path.join(BASE, "produccion.json")) or {}).get("_niveles")
+    if isinstance(n, dict):
+        return list(n)
+    return list(n) if n else NIVELES_DEFECTO
+
+
+def clase_nivel(nivel):
+    """Clase de color n0…n4 según la posición del nivel en la escala."""
+    niveles = niveles_produccion()
+    if nivel not in niveles:
+        return ""
+    i, tope = niveles.index(nivel), len(niveles) - 1
+    return f"n{round(i * 4 / tope) if tope else 2}"
 
 
 def barras(filas, unidad="", ancho_lab="190px", decimales=0, nota=""):
@@ -206,6 +245,52 @@ def conclusiones(refs):
                    f" · su 10 % mejor se lleva el {coma(rt['top10'], 0)} % de las views"))
     ff.sort(key=lambda x: -x[1])
 
+    # G — producción frente a resultado: veces sobre su media según el esfuerzo (produccion.json)
+    niveles = niveles_produccion()
+    grupos_p = agrupar("produccion")
+    fg = []
+    for k in niveles + sorted(set(grupos_p) - set(niveles)):
+        par = grupos_p.get(k)
+        if not par:
+            continue
+        xs = [x for x in (veces(v, r) for v, r in par) if x]
+        if not xs:
+            continue
+        x = med(xs)
+        fg.append((f"{k} ({len(par)})", x, "×" + coma(x, 1),
+                   f"{len(par)} videos de {len({r['carpeta'] for _, r in par})} cuentas"
+                   f" · ER medio {coma(er_medio([v for v, _ in par]))} %"
+                   f" · views medianas {miles(int(med([v['views'] or 0 for v, _ in par])))}"))
+
+    # H — esfuerzo y ritmo de cada cuenta frente a su resultado (tabla)
+    filas_h = []
+    for r in refs:
+        cuenta_niv = {}
+        for v in r["videos"]:
+            if v["produccion"]:
+                cuenta_niv[v["produccion"]] = cuenta_niv.get(v["produccion"], 0) + 1
+        xs = [x for x in (veces(v, r) for v in r["videos"]) if x]
+        rt = r["ritmo"]
+        if not cuenta_niv and not rt:
+            continue
+        orden_n = sorted(cuenta_niv, key=lambda k: (-cuenta_niv[k], -(niveles.index(k) if k in niveles else 0)))
+        dominante = orden_n[0] if orden_n else ""
+        reparto = " · ".join(f"{k} {cuenta_niv[k]}" for k in niveles + sorted(set(cuenta_niv) - set(niveles))
+                             if k in cuenta_niv)
+        filas_h.append((rt["por_semana"] if rt else -1, f"""<tr>
+          <th scope="row">{e(r['nombre'])}</th>
+          <td class="num">{coma(rt['por_semana'], 1) if rt else '—'}</td>
+          <td title="{e(reparto)}">{f'<span class="nivel {clase_nivel(dominante)}">{e(dominante)}</span> <small>{cuenta_niv[dominante]}/{len(r["videos"])}</small>' if dominante else '—'}</td>
+          <td class="num">{'×' + coma(med(xs), 1) if xs else '—'}</td>
+          <td class="num">{coma(rt['pct'], 0) + ' %' if rt else '—'}</td>
+        </tr>"""))
+    filas_h.sort(key=lambda x: -x[0])
+    tabla_h = (f"""<div class="tabla-wrap"><table class="tabla">
+        <thead><tr><th scope="col">Cuenta</th><th scope="col" class="num">Reels/sem</th>
+          <th scope="col">Producción</th><th scope="col" class="num" title="Mediana de sus videos del estudio">×su media</th>
+          <th scope="col" class="num" title="% de sus últimos reels que doblan su media">Aciertos</th></tr></thead>
+        <tbody>{"".join(f for _, f in filas_h)}</tbody></table></div>""" if filas_h else "")
+
     peor = fb[-1]
     # Textos escritos a mano: cada estudio puede traer los suyos en conclusiones.json
     # (titulo, intro, graficos.<clave>.{titulo,sub,nota}, hallazgos) y elegir qué gráficos
@@ -236,6 +321,12 @@ def conclusiones(refs):
         "aciertos": (ff, "200px", "Quién acierta más a menudo",
                      "Porcentaje de los últimos reels de cada cuenta que dobla sus views medias, sin los pagados. Junto al nombre, cuántos reels sube por semana.",
                      ""),
+        "produccion": (fg, "150px", "Producir más no garantiza más alcance",
+                       "Cuántas veces supera cada video las views promedio de su cuenta (mediana), según lo difícil que es de producir. Entre paréntesis, cuántos videos hay de cada nivel.",
+                       ""),
+        "esfuerzo": (tabla_h, "", "Esfuerzo, ritmo y resultado de cada cuenta",
+                     "Reels que sube por semana, nivel de producción más habitual en sus videos del estudio, cuántas veces superan su media y qué parte de sus reels dobla su media.",
+                     ""),
     }
     claves = [k for k in t.get("orden_graficos") or ["alcance", "familias", "autor"]
               if k in graficos and graficos[k][0]]
@@ -247,11 +338,16 @@ def conclusiones(refs):
 
     def figura(clave):
         filas, ancho, titulo, sub, nota = graficos[clave]
+        nota = gt(clave, 'nota', nota)
+        if isinstance(filas, str):          # tabla ya montada
+            cuerpo = filas + (f'<p class="chart-foot">{e(nota)}</p>' if nota else "")
+        else:
+            cuerpo = barras(filas, ancho_lab=ancho, nota=nota)
         return f"""
     <figure class="chart">
       <figcaption>{e(gt(clave, 'titulo', titulo))}</figcaption>
       <p class="chart-sub">{e(gt(clave, 'sub', sub))}</p>
-      {barras(filas, ancho_lab=ancho, nota=gt(clave, 'nota', nota))}
+      {cuerpo}
       {nota_grafico(clave)}
     </figure>"""
 
@@ -378,8 +474,14 @@ def tarjeta(v, er_max, nombre=""):
         "coms": miles(v["coms"]),
         "er": "n/d" if v["likes_ocultos"] else (coma(v["er"]) + " %" if v["er"] is not None else "—"),
         "veces": "×" + coma(v["veces"], 1) if v.get("veces") else "—",
+        "prod": v["produccion"] or "—",
+        "prodwhy": v["produccion_por_que"],
     }
+    linea_prod = (f'<p class="prod-l" title="{e(v["produccion_por_que"])}">Producción '
+                  f'<b class="nivel {clase_nivel(v["produccion"])}">{e(v["produccion"])}</b></p>'
+                  if v["produccion"] else "")
     data_cifras = " ".join(f'data-t-{k}="{e(x)}"' for k, x in cifras.items())
+    data_cifras += f' data-nivel="{clase_nivel(v["produccion"])}"'
     etiquetas = ""
     if v["autor"]:
         etiquetas += (f'<span class="tag colab">Lo publica '
@@ -418,6 +520,7 @@ def tarjeta(v, er_max, nombre=""):
     </dl>
 
     {bloque_er}
+    {linea_prod}
 
     <details class="disc"><summary>Resumen</summary><div class="disc-in"><p>{e(v['resumen'])}</p>{nota}</div></details>
     {bloque_guion(clave, v['guion'], f"{nombre} · {v['titulo']}")}
@@ -747,6 +850,35 @@ body:has(.visor[open]){overflow:hidden}
 .sin-dato .er-top b{color:var(--ink-3)}
 .aviso{margin:5px 0 0;font-size:.74rem;color:var(--ink-3);line-height:1.45}
 
+/* producción: etiqueta de nivel (de menos a más esfuerzo) */
+.nivel{display:inline-block;font-family:var(--body);font-size:.72rem;font-weight:600;
+       line-height:1.4;padding:0 7px;border-radius:999px;border:1px solid var(--line);
+       color:var(--ink-2);background:var(--sunk)}
+.nivel.n0{background:transparent}
+.nivel.n1{background:var(--sunk);color:var(--ink)}
+.nivel.n2{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.nivel.n3{background:color-mix(in srgb,var(--accent) 62%,var(--surface));border-color:transparent;color:var(--surface)}
+.nivel.n4{background:var(--accent);border-color:transparent;color:var(--surface)}
+.prod-l{margin:0;font-size:.74rem;color:var(--ink-3);cursor:help;align-self:flex-start}
+.prod-l b{font-family:var(--mono);color:var(--ink);font-weight:500}
+.prod-l b.nivel{font-family:var(--body);font-weight:600}
+.prod-l b.nivel.n1{color:var(--ink)}
+.prod-l b.nivel.n2{color:var(--accent)}
+.prod-l b.nivel.n3,.prod-l b.nivel.n4{color:var(--surface)}
+#vs-prod-c[title]:not([title=""]){cursor:help}
+.vs-stats dd .nivel{font-size:.8rem;vertical-align:middle}
+
+.tabla-wrap{overflow-x:auto;margin:0 -4px}
+.tabla{width:100%;border-collapse:collapse;font-size:.82rem}
+.tabla th,.tabla td{padding:6px 4px;text-align:left;border-bottom:1px solid var(--line);
+                    white-space:nowrap}
+.tabla thead th{font-size:.64rem;text-transform:uppercase;letter-spacing:.07em;
+                color:var(--ink-3);font-weight:500}
+.tabla tbody th{font-weight:500;color:var(--ink-2)}
+.tabla .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tabla small{color:var(--ink-3);font-family:var(--mono)}
+.tabla tbody tr:last-child th,.tabla tbody tr:last-child td{border-bottom:0}
+
 .disc{border-top:1px solid var(--line);padding-top:8px}
 .disc summary{cursor:pointer;font-size:.8rem;font-weight:600;color:var(--accent);
               list-style:none;display:flex;align-items:center;gap:6px}
@@ -921,10 +1053,15 @@ function abrirVisor(card){
   document.getElementById('vs-ref').textContent = card.dataset.ref || '';
   document.getElementById('vs-tit').textContent = card.querySelector('h3').textContent;
   document.getElementById('vs-ig').href = card.dataset.ig;
-  ['views', 'likes', 'coms', 'er', 'veces'].forEach(function(k){
+  document.getElementById('vs-prod-c').title = card.getAttribute('data-t-prodwhy') || '';
+  ['views', 'likes', 'coms', 'er', 'veces', 'prod'].forEach(function(k){
     var dd = document.getElementById('vs-' + k);
     var txt = card.getAttribute('data-t-' + k) || '—';
-    dd.textContent = txt;
+    dd.textContent = '';
+    if (k === 'prod' && card.dataset.nivel){
+      var s = document.createElement('span');
+      s.className = 'nivel ' + card.dataset.nivel; s.textContent = txt; dd.appendChild(s);
+    } else dd.textContent = txt;
     dd.classList.toggle('apagado', txt === 'oculto' || txt === 'n/d' || txt === '—');
   });
 
@@ -1262,6 +1399,7 @@ def main():
         <div><dt>Coment.</dt><dd id="vs-coms"></dd></div>
         <div><dt>ER</dt><dd id="vs-er"></dd></div>
         <div title="Views de este video entre las views promedio de la cuenta"><dt>Vs. su media</dt><dd id="vs-veces"></dd></div>
+        <div id="vs-prod-c"><dt>Producción</dt><dd id="vs-prod"></dd></div>
       </dl>
       <nav class="vs-nav" aria-label="Cambiar de video">
         <button type="button" class="btn" id="vs-ant" aria-keyshortcuts="ArrowLeft">‹ Anterior</button>

@@ -87,6 +87,7 @@ mi estudio/
 ├─ CLAUDE.md          las reglas del flujo
 ├─ estudio.json       título, nº de referentes, modelo de whisper
 ├─ familias.json      tipo de contenido de cada video
+├─ produccion.json    dificultad de producción de cada video
 ├─ referentes.json    brief de la búsqueda, cuentas candidatas y sus medias
 ├─ Boxmagic/
 │  ├─ XXXX.mp4        los videos

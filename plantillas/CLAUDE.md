@@ -285,6 +285,19 @@ Estos cinco casos aparecieron en un estudio real de 49 videos. Compruébalos sie
   en `nota` lo que quede dudoso en el audio. Si inventa una línea al final
   («Subtítulos realizados por la comunidad de Amara.org»), bórrala.
 
+## Cambios en la web
+
+La web la genera `generar_web.py` del kit: no edites `_web/index.html` a mano, porque se
+sobrescribe. Cuando el usuario pida un cambio visual o de interacción, decide si es
+genérico (sirve a cualquier estudio: maquetación, visor, métricas, gráficos) o propio de
+este estudio (textos, clasificaciones, cifras de los hallazgos):
+
+- Lo genérico se hace en el kit, escrito para cualquier estudio, y se documenta en
+  `plantillas/CLAUDE.md` si cambia el flujo. Después se regenera la web, se publica, y se
+  commitea y sube el kit (`main`) para que los estudios nuevos lo tengan.
+- Lo propio del estudio va en sus JSON (`conclusiones.json`, `familias.json`,
+  `produccion.json`…), nunca en el código del kit.
+
 ## Al completar el estudio
 
 Cuando haya tantos referentes como dice `referentes_esperados` en `estudio.json`,
@@ -299,6 +312,20 @@ que es lo que alimenta el gráfico de rendimiento por tipo de contenido:
 Las familias previstas están listadas en `_familias` dentro de ese archivo. Puedes usar
 otras si el estudio lo pide, pero mantén pocas y que no se solapen.
 
+Clasifica también la dificultad de producción de cada video en `produccion.json`, con los
+cinco niveles de `_niveles` (de «Muy fácil» a «Muy difícil», cada uno con su criterio):
+
+```json
+{ "NombreCarpeta/SHORTCODE": {"nivel": "Difícil", "por_que": "B-roll buscado para cada frase…"} }
+```
+
+Mide lo que costaría hacer el video desde cero, no lo que le costó a esa cuenta: un clip
+de podcast con invitado es «Muy difícil» porque hace falta el podcast y el invitado, y una
+escena de película reaprovechada es «Muy fácil». Decide con el `formato` de `fichas.json`
+y la primera imagen. `por_que` es una frase concreta sobre ese video (qué recursos usa y
+qué lo hace fácil o difícil): es lo que se ve al pasar el ratón sobre su nivel. El nivel
+alimenta los gráficos `produccion` y `esfuerzo`.
+
 Los gráficos que salen, y en qué orden, los elige `orden_graficos` en `conclusiones.json`.
 Sin esa clave salen `alcance`, `familias` y `autor`. Los disponibles:
 
@@ -311,6 +338,10 @@ Sin esa clave salen `alcance`, `familias` y `autor`. Los disponibles:
   final del guion. Se clasifica en `ctas.json`.
 - `aciertos`: % de los últimos `reels_seleccion` reels de cada cuenta, sin pagados, que
   dobla su media, con los reels que sube por semana. Sale de `reels.json`, sin clasificar.
+- `produccion`: cuántas veces supera su media cada video según su dificultad de
+  producción (`produccion.json`). Al pasar el ratón, el ER y las views de cada nivel.
+- `esfuerzo`: tabla por cuenta con los reels que sube por semana, su nivel de producción
+  más habitual, cuántas veces superan su media sus videos y su tasa de aciertos.
 
 Los textos de la sección (título, entradilla, título, subtítulo y nota de cada gráfico, y
 los cuatro hallazgos) se escriben en `conclusiones.json`, en la raíz del estudio. Lo que
