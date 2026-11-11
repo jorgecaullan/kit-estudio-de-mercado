@@ -56,21 +56,48 @@ def recoger():
             })
         vids.sort(key=lambda x: x["views"] or 0, reverse=True)
         # medias de la cuenta del paso 3 de la busqueda, si el referente salio de ahi
-        metricas = (c.ficha_cuenta(lista, carpeta=d) or {}).get("metricas") or {}
+        ficha = c.ficha_cuenta(lista, carpeta=d) or {}
+        metricas = ficha.get("metricas") or {}
         vp = metricas.get("views_promedio")
         for v in vids:
             v["veces"] = round(v["views"] / vp, 1) if (vp and v["views"]) else None
         refs.append({
             "metricas": metricas,
+            "ritmo": ritmo(d),
             "carpeta": d,
             "nombre": fichas.get("referente", d),
             "cuenta": fichas.get("cuenta") or datos["videos"][0].get("cuenta", ""),
             "desc": fichas.get("nombre", ""),
+            "resumen": ficha.get("resumen", ""),
+            "idioma": ficha.get("idioma", ""),
+            "pais": ficha.get("pais", ""),
             "seguidores": fichas.get("seguidores"),
             "web": fichas.get("web", ""),
             "videos": vids,
         })
     return refs
+
+
+def ritmo(carpeta):
+    """Ritmo y tasa de aciertos de la cuenta, sobre sus últimos `reels_seleccion` reels
+    sin pagados (reels.json). None si no hay reels suficientes."""
+    cfg = c.config(BASE)
+    reels = (jload(os.path.join(BASE, carpeta, "reels.json")) or {}).get("reels") or {}
+    ventana = m.cronologia(list(reels.values()))[:cfg["reels_seleccion"]]
+    validos = [x for x in ventana if x.get("views") and not m.motivo_pagado(x, cfg["er_pagado"])]
+    if len(validos) < cfg["reels_promedio"]:
+        return None
+    media_v = m.media([x["views"] for x in validos])
+    aciertos = sum(x["views"] >= 2 * media_v for x in validos)
+    dias = max(1, (ventana[0]["fecha"] - ventana[-1]["fecha"]) / 86400)
+    orden = sorted((x["views"] for x in validos), reverse=True)
+    return {
+        "reels": len(ventana), "validos": len(validos), "aciertos": aciertos,
+        "pct": aciertos / len(validos) * 100,
+        "por_semana": len(ventana) / dias * 7,
+        "media": media_v,
+        "top10": sum(orden[:max(1, len(orden) // 10)]) / sum(orden) * 100,
+    }
 
 
 def barras(filas, unidad="", ancho_lab="190px", decimales=0, nota=""):
@@ -169,23 +196,14 @@ def conclusiones(refs):
     fe.sort(key=lambda x: -x[1])
 
     # F — tasa de aciertos: % de los últimos reels de cada cuenta que dobla su media
-    cfg = c.config(BASE)
     ff = []
     for r in refs:
-        reels = (jload(os.path.join(BASE, r["carpeta"], "reels.json")) or {}).get("reels") or {}
-        ventana = m.cronologia(list(reels.values()))[:cfg["reels_seleccion"]]
-        validos = [x for x in ventana if x.get("views") and not m.motivo_pagado(x, cfg["er_pagado"])]
-        if len(validos) < cfg["reels_promedio"]:
+        rt = r["ritmo"]
+        if not rt:
             continue
-        media_v = m.media([x["views"] for x in validos])
-        aciertos = sum(x["views"] >= 2 * media_v for x in validos)
-        dias = max(1, (ventana[0]["fecha"] - ventana[-1]["fecha"]) / 86400)
-        orden = sorted((x["views"] for x in validos), reverse=True)
-        top = sum(orden[:max(1, len(orden) // 10)]) / sum(orden) * 100
-        pct = aciertos / len(validos) * 100
-        ff.append((f"{r['nombre']} · {coma(len(ventana) / dias * 7, 1)}/sem", pct, coma(pct, 0) + " %",
-                   f"{aciertos} de {len(validos)} reels doblan su media de {miles(int(media_v))} views"
-                   f" · su 10 % mejor se lleva el {coma(top, 0)} % de las views"))
+        ff.append((f"{r['nombre']} · {coma(rt['por_semana'], 1)}/sem", rt["pct"], coma(rt["pct"], 0) + " %",
+                   f"{rt['aciertos']} de {rt['validos']} reels doblan su media de {miles(int(rt['media']))} views"
+                   f" · su 10 % mejor se lleva el {coma(rt['top10'], 0)} % de las views"))
     ff.sort(key=lambda x: -x[1])
 
     peor = fb[-1]
@@ -353,6 +371,15 @@ def tarjeta(v, er_max, nombre=""):
             f'{coma(er_max)} % en el estudio"><span style="width:{pct:.1f}%"></span></div></div>')
         celda_likes = f'<dd>{miles(v["likes"])}</dd>'
     clave = f"{v['carpeta']}__{v['sc']}"
+    # cifras ya formateadas para el visor
+    cifras = {
+        "views": miles(v["views"]),
+        "likes": "oculto" if v["likes_ocultos"] else miles(v["likes"]),
+        "coms": miles(v["coms"]),
+        "er": "n/d" if v["likes_ocultos"] else (coma(v["er"]) + " %" if v["er"] is not None else "—"),
+        "veces": "×" + coma(v["veces"], 1) if v.get("veces") else "—",
+    }
+    data_cifras = " ".join(f'data-t-{k}="{e(x)}"' for k, x in cifras.items())
     etiquetas = ""
     if v["autor"]:
         etiquetas += (f'<span class="tag colab">Lo publica '
@@ -365,7 +392,8 @@ def tarjeta(v, er_max, nombre=""):
 <article class="card" data-views="{v['views'] or 0}" data-er="{v['er'] or 0}"
          data-fecha="{v['fecha'] or 0}" data-likes="{v['likes']}"
          data-coms="{v['coms']}" data-dur="{v['dur'] or 0}"
-         data-media="{e(media)}" data-ig="{e(v['url'])}" data-ref="{e(nombre)}">
+         data-media="{e(media)}" data-ig="{e(v['url'])}" data-ref="{e(nombre)}"
+         {data_cifras}>
   <div class="screen">
     <button type="button" class="abrir" aria-label="Ver «{e(v['titulo'])}» con el guion">
       <img class="clip" src="{media}.jpg" alt="" loading="lazy" decoding="async">
@@ -415,6 +443,11 @@ def cuenta_media(r, cid):
             f'<div title="{e(titulo)}"><dt>ER prom. cuenta</dt><dd>{er}</dd></div>')
 
 
+def stat(etiqueta, valor, ayuda=""):
+    t = f' title="{e(ayuda)}"' if ayuda else ""
+    return f'<div{t}><dt>{e(etiqueta)}</dt><dd>{valor}</dd></div>'
+
+
 def seccion(r, er_max):
     ers = [x["er"] for x in r["videos"] if x["er"] is not None]
     er_med = sum(ers) / len(ers) if ers else 0
@@ -422,20 +455,50 @@ def seccion(r, er_max):
            f'{e(r["web"].replace("https://", "").replace("http://", "").rstrip("/"))}</a>') if r["web"] else ""
     cards = "".join(tarjeta(v, er_max, r["nombre"]) for v in r["videos"])
     cid = e(r["carpeta"])
+    mt, rt = r.get("metricas") or {}, r.get("ritmo")
+
+    # cifras de la cuenta: las mismas que alimentan los gráficos de conclusiones
+    extra = ""
+    if mt.get("views_mediana"):
+        extra += stat("Views mediana", miles(mt["views_mediana"]),
+                      f"Mediana de sus últimos {mt.get('reels_considerados') or ''} reels sin pagados")
+    seg = r["seguidores"] or 0
+    mejor = max(((v["views"] or 0) for v in r["videos"]), default=0)
+    if seg and mejor:
+        extra += stat("Mejor video / seguid.", f"{coma(mejor / seg * 100, 0)} %",
+                      f"Su video más visto ({miles(mejor)} views) como % de sus seguidores")
+    if rt:
+        extra += stat("Reels / semana", coma(rt["por_semana"], 1),
+                      f"Ritmo de publicación en sus últimos {rt['reels']} reels")
+        extra += stat("Aciertos", f"{coma(rt['pct'], 0)} %",
+                      f"{rt['aciertos']} de {rt['validos']} reels (sin pagados) doblan su media de "
+                      f"{miles(int(rt['media']))} views")
+        extra += stat("Top 10 % se lleva", f"{coma(rt['top10'], 0)} %",
+                      "Parte de todas sus views que se llevan su 10 % de reels más vistos")
+    if mt.get("pagados_excluidos"):
+        n = len(mt["pagados_excluidos"])
+        extra += stat("Pagados fuera", str(n),
+                      f"{n} de sus últimos reels no cuentan en las medias: ER por debajo del umbral "
+                      f"o colaboración pagada")
+
+    origen = " · ".join(x for x in (r.get("pais"), r.get("idioma")) if x)
+    desc = r["desc"] if r["desc"] and r["desc"] != r["nombre"] else ""
+    linea = " · ".join(e(x) for x in (desc, origen) if x)
+    resumen = f'<p class="ref-res">{e(r["resumen"])}</p>' if r.get("resumen") else ""
     return f"""
 <section class="ref" id="{e(r['carpeta'].lower())}">
   <header class="ref-head" data-doc="cuentas/{cid}" data-titulo="{e(r['nombre'])} · observaciones de la cuenta">
     <div class="ref-id">
       <h2>{e(r['nombre'])}</h2>
-      <p class="handle"><a href="https://www.instagram.com/{e(r['cuenta'])}/" target="_blank" rel="noopener">@{e(r['cuenta'])}</a></p>
-      <p class="desc">{e(r['desc'])}</p>
+      <p class="handle"><a href="https://www.instagram.com/{e(r['cuenta'])}/" target="_blank" rel="noopener">@{e(r['cuenta'])}</a>{f' <span class="desc">{linea}</span>' if linea else ''}</p>
+      {resumen}
       {web}
     </div>
     <dl class="ref-stats">
-      <div><dt>Seguidores</dt><dd>{miles(r['seguidores'])}</dd></div>
-      <div><dt>ER de los videos</dt><dd>{coma(er_med)} %</dd></div>
-      <div><dt>Videos</dt><dd>{len(r['videos'])}</dd></div>
+      {stat("Seguidores", miles(r['seguidores']))}
       {cuenta_media(r, cid)}
+      {extra}
+      {stat(f"ER de sus {len(r['videos'])} videos", f"{coma(er_med)} %", "ER medio de los videos elegidos para el estudio")}
     </dl>
     <details class="disc edit obs">
       <summary>Observaciones de la cuenta <span class="dot" hidden aria-label="tiene notas"></span></summary>
@@ -547,16 +610,20 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .ref:first-of-type{border-top:0}
 .ref-head{padding-block:34px 20px;display:flex;flex-wrap:wrap;gap:20px 26px;
           justify-content:space-between;align-items:flex-start}
-.ref-id{min-width:0;flex:1 1 320px}
+.ref-id{min-width:0;flex:1 1 360px;max-width:64ch}
 .ref-head h2{font-size:clamp(1.5rem,3.4vw,2rem);font-weight:700}
 .handle{margin:3px 0 0;font-family:var(--mono);font-size:.9rem}
 .handle a{text-decoration:none}
-.desc{margin:8px 0 0;color:var(--ink-2);font-size:.95rem;max-width:56ch}
+.desc{font-family:var(--body);color:var(--ink-3);font-size:.84rem;margin-left:6px}
+.ref-res{margin:10px 0 0;color:var(--ink-2);font-size:.93rem;text-wrap:pretty}
 .web{display:inline-block;margin-top:10px;font-family:var(--mono);font-size:.84rem;
      background:var(--accent-soft);padding:4px 10px;border-radius:5px;text-decoration:none}
-.ref-stats{display:flex;gap:26px;flex-wrap:wrap;margin:0}
-.ref-stats div{min-width:0}
-.ref-stats dt{font-size:.68rem;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-3)}
+.ref-stats{display:grid;gap:14px 22px;margin:0;flex:1 1 440px;max-width:680px;min-width:0;
+           grid-template-columns:repeat(auto-fill,minmax(min(128px,40%),1fr))}
+.ref-stats div{min-width:0;border-top:1px solid var(--line);padding-top:6px}
+.ref-stats div[title]{cursor:help}
+.ref-stats dt{font-size:.66rem;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-3);
+              white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ref-stats dd{margin:2px 0 0;font-family:var(--mono);font-size:1.15rem;
               font-variant-numeric:tabular-nums}
 .ref-stats .editable dt{color:var(--accent)}
@@ -622,16 +689,33 @@ body:has(.visor[open]){overflow:hidden}
 .vs-video{background:#000;height:100%;aspect-ratio:9/16;max-width:55vw}
 .vs-video video{width:100%;height:100%;display:block;object-fit:contain;background:#000}
 .vs-lado{display:flex;flex-direction:column;min-width:0;min-height:0;padding:20px 24px 0}
-.vs-head{display:flex;gap:14px;align-items:flex-start;justify-content:space-between}
-.vs-id{min-width:0}
+.vs-head{display:grid;gap:10px 16px;align-items:end;
+         grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"id acc x"}
+.vs-id{min-width:0;grid-area:id}
+.vs-head .vs-acc{grid-area:acc;margin:0;flex-wrap:nowrap}
+.vs-cerrar{grid-area:x;align-self:start}
+@media (max-width:1100px){
+  .vs-head{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"id x" "acc acc"}
+  .vs-head .vs-acc{flex-wrap:wrap}
+}
+.vs-fila{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin:12px 0 0;
+         padding:8px 0 0;border-top:1px solid var(--line)}
+.vs-stats{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0}
+.vs-stats div{min-width:0}
+.vs-stats dt{font-size:.6rem;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-3)}
+.vs-stats dd{margin:0;font-family:var(--mono);font-size:1.02rem;line-height:1.3;
+             font-variant-numeric:tabular-nums}
+.vs-stats dd.apagado{color:var(--ink-3)}
+.vs-stats div[title]{cursor:help}
+.vs-nav{margin-left:auto;display:flex;align-items:center;gap:6px}
+.vs-pos{font-family:var(--mono);font-size:.74rem;color:var(--ink-3);min-width:5ch;text-align:center}
 .vs-ref{margin:0;font-size:.72rem;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-3)}
 .vs-head h2{font-size:clamp(1.15rem,2.2vw,1.55rem);font-weight:700;margin-top:3px}
 .vs-cerrar{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);
            background:var(--sunk);color:var(--ink);font-size:1.4rem;line-height:1;cursor:pointer}
 .vs-cerrar:hover{border-color:var(--accent);color:var(--accent)}
 .vs-cerrar:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.vs-acc{margin-top:12px}
-.vs-lbl{margin:18px 0 0;font-size:.8rem;font-weight:600;color:var(--accent)}
+.vs-lbl{margin:12px 0 0;font-size:.8rem;font-weight:600;color:var(--accent)}
 .vs-lbl span{font-weight:400;color:var(--ink-3)}
 .vs-panel{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 0 20px}
 .vs-panel .disc-in{padding:0;flex:1;min-height:0;display:flex;flex-direction:column}
@@ -801,25 +885,10 @@ var clip = document.getElementById('vs-clip');
 var panelGuion = document.getElementById('vs-p-guion');
 var guionPrestado = null, guionOrigen = null;
 
-function abrirVisor(card){
-  tarjetaAbierta = card;
-  document.getElementById('vs-ref').textContent = card.dataset.ref || '';
-  document.getElementById('vs-tit').textContent = card.querySelector('h3').textContent;
-  document.getElementById('vs-ig').href = card.dataset.ig;
+// orden de navegación = el de la página (respeta «Ordenar» y pasa de una cuenta a otra)
+function tarjetas(){ return Array.prototype.slice.call(document.querySelectorAll('.grid .card')) }
 
-  // el guion es el mismo campo de la tarjeta: se muda al visor y vuelve al cerrar
-  var g = card.querySelector('.ed-guion .disc-in');
-  if (g){ guionOrigen = g.parentNode; guionPrestado = g; panelGuion.appendChild(g) }
-
-  clip.poster = card.dataset.media + '.jpg';
-  clip.src = card.dataset.media + '.mp4';
-  visor.showModal();
-  if (card._guion) card._guion.scrollTop = 0;
-  var p = clip.play(); if (p && p.catch) p.catch(function(){});
-}
-
-function alCerrar(){
-  clip.pause(); clip.removeAttribute('src'); clip.load();
+function devolverGuion(){
   if (guionPrestado && guionOrigen){
     var c = guionPrestado.querySelector('.campo');
     if (c && document.activeElement === c) c.blur();   // guarda lo pendiente
@@ -827,6 +896,52 @@ function alCerrar(){
     if (c) refrescaGuion(c);
   }
   guionPrestado = guionOrigen = null;
+}
+
+function pintaNav(card){
+  var todas = tarjetas(), i = todas.indexOf(card);
+  var ant = document.getElementById('vs-ant'), sig = document.getElementById('vs-sig');
+  ant.disabled = i <= 0;
+  sig.disabled = i < 0 || i >= todas.length - 1;
+  ant.title = ant.disabled ? '' : todas[i - 1].dataset.ref + ' · ' + todas[i - 1].querySelector('h3').textContent;
+  sig.title = sig.disabled ? '' : todas[i + 1].dataset.ref + ' · ' + todas[i + 1].querySelector('h3').textContent;
+  document.getElementById('vs-pos').textContent = (i + 1) + '/' + todas.length;
+}
+
+function mover(paso){
+  if (!tarjetaAbierta) return;
+  var todas = tarjetas(), otra = todas[todas.indexOf(tarjetaAbierta) + paso];
+  if (otra) abrirVisor(otra);
+}
+
+function abrirVisor(card){
+  devolverGuion();                     // si ya había un video abierto
+  tarjetaAbierta = card;
+  pintaNav(card);
+  document.getElementById('vs-ref').textContent = card.dataset.ref || '';
+  document.getElementById('vs-tit').textContent = card.querySelector('h3').textContent;
+  document.getElementById('vs-ig').href = card.dataset.ig;
+  ['views', 'likes', 'coms', 'er', 'veces'].forEach(function(k){
+    var dd = document.getElementById('vs-' + k);
+    var txt = card.getAttribute('data-t-' + k) || '—';
+    dd.textContent = txt;
+    dd.classList.toggle('apagado', txt === 'oculto' || txt === 'n/d' || txt === '—');
+  });
+
+  // el guion es el mismo campo de la tarjeta: se muda al visor y vuelve al cerrar
+  var g = card.querySelector('.ed-guion .disc-in');
+  if (g){ guionOrigen = g.parentNode; guionPrestado = g; panelGuion.appendChild(g) }
+
+  clip.poster = card.dataset.media + '.jpg';
+  clip.src = card.dataset.media + '.mp4';
+  if (!visor.open) visor.showModal();
+  if (card._guion) card._guion.scrollTop = 0;
+  var p = clip.play(); if (p && p.catch) p.catch(function(){});
+}
+
+function alCerrar(){
+  clip.pause(); clip.removeAttribute('src'); clip.load();
+  devolverGuion();
   var volver = tarjetaAbierta && tarjetaAbierta.querySelector('.abrir');
   tarjetaAbierta = null;
   if (volver) volver.focus({preventScroll: true});
@@ -837,6 +952,15 @@ document.addEventListener('click', function(ev){
   abrirVisor(b.closest('.card'));
 });
 document.getElementById('vs-cerrar').addEventListener('click', function(){ visor.close() });
+document.getElementById('vs-ant').addEventListener('click', function(){ mover(-1) });
+document.getElementById('vs-sig').addEventListener('click', function(){ mover(1) });
+visor.addEventListener('keydown', function(ev){
+  if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+  if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+  if (ev.target.closest('textarea, input, select, video')) return;   // no robar el cursor ni el avance del video
+  ev.preventDefault();
+  mover(ev.key === 'ArrowRight' ? 1 : -1);
+});
 visor.addEventListener('close', alCerrar);
 visor.addEventListener('click', function(ev){ if (ev.target === visor) visor.close() });  // clic fuera
 
@@ -1124,13 +1248,27 @@ def main():
         <p class="vs-ref" id="vs-ref"></p>
         <h2 id="vs-tit"></h2>
       </div>
+      <p class="acciones vs-acc">
+        <a class="btn" id="vs-ig" href="#" target="_blank" rel="noopener">Ver en Instagram</a>
+        <button type="button" class="btn" data-copiar="link">Copiar link</button>
+        <button type="button" class="btn" data-copiar="guion">Copiar guion</button>
+      </p>
       <button type="button" class="vs-cerrar" id="vs-cerrar" aria-label="Cerrar">×</button>
     </header>
-    <p class="acciones vs-acc">
-      <a class="btn" id="vs-ig" href="#" target="_blank" rel="noopener">Ver en Instagram</a>
-      <button type="button" class="btn" data-copiar="link">Copiar link</button>
-      <button type="button" class="btn" data-copiar="guion">Copiar guion</button>
-    </p>
+    <div class="vs-fila">
+      <dl class="vs-stats">
+        <div><dt>Views</dt><dd id="vs-views"></dd></div>
+        <div><dt>Likes</dt><dd id="vs-likes"></dd></div>
+        <div><dt>Coment.</dt><dd id="vs-coms"></dd></div>
+        <div><dt>ER</dt><dd id="vs-er"></dd></div>
+        <div title="Views de este video entre las views promedio de la cuenta"><dt>Vs. su media</dt><dd id="vs-veces"></dd></div>
+      </dl>
+      <nav class="vs-nav" aria-label="Cambiar de video">
+        <button type="button" class="btn" id="vs-ant" aria-keyshortcuts="ArrowLeft">‹ Anterior</button>
+        <span class="vs-pos" id="vs-pos" aria-live="polite"></span>
+        <button type="button" class="btn" id="vs-sig" aria-keyshortcuts="ArrowRight">Siguiente ›</button>
+      </nav>
+    </div>
     <p class="vs-lbl">Guion <span>· editable, se guarda solo</span></p>
     <div class="vs-panel" id="vs-p-guion"></div>
   </div>
