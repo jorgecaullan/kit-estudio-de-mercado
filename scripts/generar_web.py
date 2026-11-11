@@ -320,6 +320,20 @@ def bloque_nota(doc, campo_id, titulo, placeholder, rotulo="Mis notas", filas=3,
     </details>"""
 
 
+def bloque_guion(clave, guion, titulo):
+    """Guion editable del video. El texto de fichas.json es el original (el defaultValue
+    del textarea); lo que se edita en la página se guarda en la db como `guiones/<clave>`."""
+    return f"""<details class="disc edit ed-guion" data-doc="guiones/{e(clave)}" data-titulo="{e(titulo)}">
+      <summary>Guion <span class="dot" hidden aria-label="guion editado"></span></summary>
+      <div class="disc-in">
+        <textarea class="campo guion" rows="9" data-campo="guion" id="g-{e(clave)}"
+                  aria-label="Guion de «{e(titulo)}»"
+                  placeholder="Este video no tiene guion. Escríbelo aquí…">{e(guion)}</textarea>
+        <p class="g-pie"><button type="button" class="btn g-restaurar" hidden>Volver al original</button></p>
+      </div>
+    </details>"""
+
+
 def tarjeta(v, er_max, nombre=""):
     pct = min(100, (v["er"] or 0) / er_max * 100) if er_max else 0
     media = f"media/{v['carpeta']}/{v['sc']}"
@@ -378,10 +392,7 @@ def tarjeta(v, er_max, nombre=""):
     {bloque_er}
 
     <details class="disc"><summary>Resumen</summary><div class="disc-in"><p>{e(v['resumen'])}</p>{nota}</div></details>
-    <details class="disc"><summary>Guion completo</summary><div class="disc-in"><p class="guion">{e(v['guion'])}</p></div></details>
-    {bloque_nota(f"notas/{clave}", f"n-{clave}", f"{nombre} · {v['titulo']}",
-                 "Qué me llevo de este video…", filas=4,
-                 extra='<button type="button" class="btn a-nota" disabled>Copiar el guion en mi nota</button>')}
+    {bloque_guion(clave, v['guion'], f"{nombre} · {v['titulo']}")}
   </div>
 </article>"""
 
@@ -598,9 +609,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .btn.ok{color:var(--ok);border-color:var(--ok)}
-.a-nota{margin-top:8px}
+.g-pie{margin:6px 0 0 !important;display:flex;justify-content:flex-end}
+.g-pie:not(:has(.btn:not([hidden]))){display:none}
 
-/* visor: video grande + guion o notas al lado */
+/* visor: video grande + guion editable al lado */
 body:has(.visor[open]){overflow:hidden}
 .visor{border:0;padding:0;margin:auto;background:var(--surface);color:var(--ink);
        width:min(1500px,calc(100vw - 32px));height:min(920px,calc(100dvh - 32px));
@@ -619,17 +631,13 @@ body:has(.visor[open]){overflow:hidden}
 .vs-cerrar:hover{border-color:var(--accent);color:var(--accent)}
 .vs-cerrar:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .vs-acc{margin-top:12px}
-.vs-tabs{display:flex;gap:4px;margin-top:16px;border-bottom:1px solid var(--line)}
-.vs-tabs button{font-family:var(--body);font-size:.88rem;font-weight:600;color:var(--ink-3);
-                background:none;border:0;border-bottom:2px solid transparent;
-                padding:8px 12px;margin-bottom:-1px;cursor:pointer}
-.vs-tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
-.vs-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.vs-panel{flex:1;min-height:0;overflow-y:auto;padding:18px 0 24px}
-.vs-guion{margin:0;font-size:1.12rem;line-height:1.75;white-space:pre-wrap;text-wrap:pretty;
-          max-width:68ch}
-.vs-notas .disc-in{padding:0;height:100%;display:flex;flex-direction:column}
-.vs-notas .campo{flex:1;min-height:16em;font-size:1.05rem;line-height:1.7;resize:none}
+.vs-lbl{margin:18px 0 0;font-size:.8rem;font-weight:600;color:var(--accent)}
+.vs-lbl span{font-weight:400;color:var(--ink-3)}
+.vs-panel{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 0 20px}
+.vs-panel .disc-in{padding:0;flex:1;min-height:0;display:flex;flex-direction:column}
+.vs-panel .campo.guion{flex:1;min-height:12em;max-height:none;font-size:1.1rem;line-height:1.75;
+                 resize:none;padding:14px 16px}
+.vs-panel .g-pie{flex:none}
 @media (max-width:760px){
   .visor{width:100vw;height:100dvh;max-width:none;max-height:none;border-radius:0}
   .visor[open]{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
@@ -664,8 +672,7 @@ body:has(.visor[open]){overflow:hidden}
 .disc summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
 .disc-in{padding:9px 0 3px;font-size:.88rem;color:var(--ink-2)}
 .disc-in p{margin:0}
-.guion{background:var(--sunk);padding:11px 12px;border-radius:7px;line-height:1.65;
-       max-height:19em;overflow-y:auto}
+.campo.guion{padding:11px 12px;line-height:1.65;max-height:30em}
 .nota{margin-top:8px !important;font-size:.8rem;color:var(--ink-3);font-style:italic}
 .edit summary{color:var(--ink-2)}
 .edit summary:hover{color:var(--accent)}
@@ -725,10 +732,39 @@ try {
 } catch (_) {}
 
 // --- copiar al portapapeles --------------------------------------------
+// el textarea del guion se muda al visor mientras está abierto: se guarda la referencia
+document.querySelectorAll('.card').forEach(function(card){
+  card._guion = card.querySelector('textarea.guion');
+});
 function guionDe(card){
-  var g = card.querySelector('.guion');
-  return g ? g.textContent.trim() : '';
+  return card._guion ? card._guion.value.trim() : '';
 }
+
+// editado = distinto del original que viene en la página (su defaultValue)
+function editado(c){ return c.value.trim() !== c.defaultValue.trim() }
+function tieneMarca(c){
+  if (c.dataset.campo === 'guion') return editado(c);
+  return c.dataset.campo === 'notas' && !!c.value.trim();
+}
+function refrescaGuion(c){
+  var cont = c.parentNode;
+  var b = cont.querySelector('.g-restaurar');
+  if (b) b.hidden = c.readOnly || !editado(c);
+  var el = c._doc, marca = el && el.querySelector('.dot');
+  if (marca) marca.hidden = !editado(c);
+}
+document.querySelectorAll('[data-doc] .campo').forEach(function(c){
+  c._doc = c.closest('[data-doc]');
+});
+
+document.addEventListener('click', function(ev){
+  var b = ev.target.closest('.g-restaurar'); if (!b) return;
+  var c = b.parentNode.parentNode.querySelector('textarea.guion');
+  if (!c || c.readOnly) return;
+  c.value = c.defaultValue;
+  c.dispatchEvent(new Event('input', {bubbles: true}));   // se guarda como si lo escribieras
+  c.focus();
+});
 
 async function copiar(texto){
   try { await navigator.clipboard.writeText(texto); return true } catch (_) {}
@@ -760,73 +796,37 @@ document.addEventListener('click', async function(ev){
   avisa(b, !!texto && await copiar(texto));
 });
 
-// --- copiar el guion dentro de la nota -----------------------------------
-document.addEventListener('click', function(ev){
-  var b = ev.target.closest('.a-nota'); if (!b || b.disabled) return;
-  var card = b.closest('.card') || tarjetaAbierta; if (!card) return;
-  var campo = b.parentNode.querySelector('.campo'); if (!campo || campo.readOnly) return;
-  var guion = guionDe(card); if (!guion) return;
-  var actual = campo.value.replace(/\\s+$/, '');
-  campo.value = actual ? actual + '\\n\\n— Guion —\\n' + guion : guion;
-  campo.dispatchEvent(new Event('input', {bubbles: true}));   // se guarda como si lo escribieras
-  campo.focus();
-  campo.setSelectionRange(campo.value.length, campo.value.length);
-});
-
-// --- visor: video grande con el guion o las notas al lado ------------------
+// --- visor: video grande con el guion editable al lado --------------------
 var clip = document.getElementById('vs-clip');
-var panelNotas = document.getElementById('vs-p-notas');
-var notasPrestadas = null, notasOrigen = null;
-
-function pestana(cual){
-  ['guion', 'notas'].forEach(function(p){
-    var t = document.getElementById('vs-t-' + p);
-    t.setAttribute('aria-selected', String(p === cual));
-    t.tabIndex = p === cual ? 0 : -1;
-    document.getElementById('vs-p-' + p).hidden = p !== cual;
-  });
-  try { localStorage.setItem('visor-pestana', cual) } catch (_) {}
-}
-document.querySelectorAll('.vs-tabs [data-pestana]').forEach(function(t){
-  t.addEventListener('click', function(){ pestana(t.dataset.pestana) });
-  t.addEventListener('keydown', function(ev){
-    if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
-    var otra = t.dataset.pestana === 'guion' ? 'notas' : 'guion';
-    pestana(otra); document.getElementById('vs-t-' + otra).focus();
-  });
-});
+var panelGuion = document.getElementById('vs-p-guion');
+var guionPrestado = null, guionOrigen = null;
 
 function abrirVisor(card){
   tarjetaAbierta = card;
   document.getElementById('vs-ref').textContent = card.dataset.ref || '';
   document.getElementById('vs-tit').textContent = card.querySelector('h3').textContent;
   document.getElementById('vs-ig').href = card.dataset.ig;
-  var guion = guionDe(card);
-  document.getElementById('vs-guion').textContent = guion || 'Este video no tiene guion.';
 
-  // las notas son las mismas de la tarjeta: se mueven al visor y vuelven al cerrar
-  var nota = card.querySelector('details.edit[data-doc] .disc-in');
-  if (nota){ notasOrigen = nota.parentNode; notasPrestadas = nota; panelNotas.appendChild(nota) }
+  // el guion es el mismo campo de la tarjeta: se muda al visor y vuelve al cerrar
+  var g = card.querySelector('.ed-guion .disc-in');
+  if (g){ guionOrigen = g.parentNode; guionPrestado = g; panelGuion.appendChild(g) }
 
   clip.poster = card.dataset.media + '.jpg';
   clip.src = card.dataset.media + '.mp4';
-  var guardada = null;
-  try { guardada = localStorage.getItem('visor-pestana') } catch (_) {}
-  pestana(guardada === 'notas' ? 'notas' : 'guion');
   visor.showModal();
+  if (card._guion) card._guion.scrollTop = 0;
   var p = clip.play(); if (p && p.catch) p.catch(function(){});
 }
 
 function alCerrar(){
   clip.pause(); clip.removeAttribute('src'); clip.load();
-  if (notasPrestadas && notasOrigen){
-    var c = notasPrestadas.querySelector('.campo');
+  if (guionPrestado && guionOrigen){
+    var c = guionPrestado.querySelector('.campo');
     if (c && document.activeElement === c) c.blur();   // guarda lo pendiente
-    notasOrigen.appendChild(notasPrestadas);
-    var marca = notasOrigen.querySelector('.dot');
-    if (marca && c) marca.hidden = !c.value.trim();
+    guionOrigen.appendChild(guionPrestado);
+    if (c) refrescaGuion(c);
   }
-  notasPrestadas = notasOrigen = null;
+  guionPrestado = guionOrigen = null;
   var volver = tarjetaAbierta && tarjetaAbierta.querySelector('.abrir');
   tarjetaAbierta = null;
   if (volver) volver.focus({preventScroll: true});
@@ -853,7 +853,7 @@ function marcar(s, txt){
 
 function soloLectura(motivo){
   document.querySelectorAll('.campo').forEach(function(c){ c.readOnly = true });
-  document.querySelectorAll('.a-nota').forEach(function(b){ b.disabled = true });
+  document.querySelectorAll('.g-restaurar').forEach(function(b){ b.hidden = true });
   marcar('', motivo);
 }
 
@@ -964,18 +964,20 @@ function soloLectura(motivo){
     campos[ruta].forEach(function(c){
       if (c === document.activeElement) return;          // no pisar lo que se escribe
       var v = datos ? datos[c.dataset.campo] : null;
-      c.value = (v === null || v === undefined) ? '' : String(v);
+      v = (v === null || v === undefined) ? '' : String(v);
+      // un guion sin editar se guarda vacío: se ve el original de la página
+      if (c.dataset.campo === 'guion' && !v.trim()) v = c.defaultValue;
+      c.value = v;
+      if (c.dataset.campo === 'guion') refrescaGuion(c);
     });
     var marca = el.querySelector('.dot');
-    if (marca) marca.hidden = !(datos && datos.notas && String(datos.notas).trim());
+    if (marca) marca.hidden = !campos[ruta].some(tieneMarca);
   }
 
   function escucha(coleccion){
     db.collection(coleccion).onSnapshot(function(snap){
       clearTimeout(espera);
       if (estado.textContent === 'conectando…') marcar('', '');
-      if (coleccion === 'notas' && puedeEscribir)
-        document.querySelectorAll('.a-nota').forEach(function(b){ b.disabled = false });
       docs[coleccion] = {};
       snap.docs.forEach(function(d){
         var datos = d.data();
@@ -989,7 +991,7 @@ function soloLectura(motivo){
     });
   }
   escucha('cuentas');
-  escucha('notas');
+  escucha('guiones');
   escucha('conclusiones');
 
   // una escritura cada vez por documento
@@ -1015,6 +1017,8 @@ function soloLectura(motivo){
       if (c.dataset.campo === 'views_promedio'){
         var num = parseInt(v.replace(/[^0-9]/g, ''), 10);
         cuerpo.views_promedio = isNaN(num) ? null : num;
+      } else if (c.dataset.campo === 'guion'){
+        cuerpo.guion = editado(c) ? c.value : '';   // vacío = el original de la página
       } else { cuerpo[c.dataset.campo] = v; }
     });
     cuerpo.autor = miId;                 // quien lo edito por ultima vez (id, nunca el nombre)
@@ -1028,7 +1032,8 @@ function soloLectura(motivo){
     c.addEventListener('input', function(){
       if (c.readOnly) return;
       var marca = el.querySelector('.dot');
-      if (marca && c.dataset.campo === 'notas') marca.hidden = !c.value.trim();
+      if (c.dataset.campo === 'guion') refrescaGuion(c);
+      else if (marca && c.dataset.campo === 'notas') marca.hidden = !c.value.trim();
       clearTimeout(temporizadores[ruta]);
       temporizadores[ruta] = setTimeout(function(){
         temporizadores[ruta] = null; guarda(ruta, cuerpoDe(el));
@@ -1126,20 +1131,14 @@ def main():
       <button type="button" class="btn" data-copiar="link">Copiar link</button>
       <button type="button" class="btn" data-copiar="guion">Copiar guion</button>
     </p>
-    <div class="vs-tabs" role="tablist" aria-label="Qué ver al lado del video">
-      <button type="button" role="tab" id="vs-t-guion" aria-controls="vs-p-guion" data-pestana="guion">Guion</button>
-      <button type="button" role="tab" id="vs-t-notas" aria-controls="vs-p-notas" data-pestana="notas">Mis notas</button>
-    </div>
-    <div class="vs-panel" role="tabpanel" id="vs-p-guion" aria-labelledby="vs-t-guion">
-      <p class="vs-guion" id="vs-guion"></p>
-    </div>
-    <div class="vs-panel vs-notas" role="tabpanel" id="vs-p-notas" aria-labelledby="vs-t-notas" hidden></div>
+    <p class="vs-lbl">Guion <span>· editable, se guarda solo</span></p>
+    <div class="vs-panel" id="vs-p-guion"></div>
   </div>
 </dialog>
 
 <footer><div class="wrap">
   <p>Engagement rate = (likes + comentarios) ÷ views × 100. Las barras comparan cada video con el ER más alto del estudio ({coma(er_max)} %).</p>
-  <p>Views obtenidas del play count público de cada reel. Las medias de cada cuenta salen de sus últimos reels sin contar los pagados (ER por debajo del {coma(cfg["er_pagado"], 1)} % o colaboración pagada); las notas las escribes tú y se guardan en la página. Guiones transcritos del audio y corregidos a mano; los videos están recomprimidos y cada ficha enlaza al original.</p>
+  <p>Views obtenidas del play count público de cada reel. Las medias de cada cuenta salen de sus últimos reels sin contar los pagados (ER por debajo del {coma(cfg["er_pagado"], 1)} % o colaboración pagada); las notas las escribes tú y se guardan en la página. Guiones transcritos del audio y corregidos a mano; puedes editarlos en la página y «Volver al original» recupera la transcripción; los videos están recomprimidos y cada ficha enlaza al original.</p>
 </div></footer>
 <script>{JS}</script>
 """
