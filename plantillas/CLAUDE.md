@@ -215,6 +215,40 @@ que redactas tú a partir del guion crudo y del caption. Formato:
 }
 ```
 
+**Cómo se escribe `guion_es`.** La web lo enseña en un cuadro editable al lado del video,
+con los saltos de línea tal cual. Tiene que leerse de un vistazo, no como un bloque
+corrido.
+
+*Traducción* (cuando el audio no está en español):
+
+- Traduce el sentido, no palabra a palabra, en un español natural y del registro del
+  creador: tuteo si habla de tú y voseo si el original es rioplatense.
+- Antes de dar por buena una frase que no tiene sentido o contradice el resto, vuelve a
+  la transcripción original (`guion_crudo` en `datos.json`). Muchas veces Whisper ha oído
+  mal en el idioma original y el error se arrastra a la traducción. Corrígela con el
+  contexto y el caption, y dilo en `nota`.
+- Deja en el idioma original lo que pierde el sentido al traducirse: acrónimos y juegos
+  de iniciales (FEAR, las 4 C), nombres de productos, comandos y palabras clave del CTA
+  («comenta AIFS»). La primera vez, explícalo entre comas: «content, contenido».
+- Marca `idioma_original` y anota en `nota` cada decisión dudosa: lo que se deja sin
+  traducir, lo que se reconstruye porque el audio no se entiende y las cifras o nombres
+  que no se han podido contrastar.
+
+*Formato* (cambia la forma, nunca el texto):
+
+- Un párrafo por idea, con una línea en blanco entre párrafos. Por lo general, de dos a
+  cuatro frases.
+- Separa en su propio párrafo el gancho del principio y el CTA del final.
+- Diálogos: una línea por intervención, empezando con raya (—). Si una intervención es
+  larga, pártela en párrafos.
+- Si el creador numera («la primera…, la segunda…», «paso uno…»), cada elemento va en su
+  párrafo con «1.», «2.»… delante, o con su rótulo («Paso dos:») al principio de línea.
+- Si enumera consejos, reglas o pasos sin numerar, usa viñetas «• », una por línea, y
+  deja la frase que las presenta en una línea aparte.
+- Videos sin voz: `[Sin voz: …]` en la primera línea y debajo los rótulos, uno por línea.
+- Comprueba al final que, quitando espacios, saltos y viñetas, el texto es el mismo que
+  antes de darle formato.
+
 **5. Comprime, regenera y publica:**
 
 ```bash
