@@ -332,7 +332,7 @@ def conclusiones(refs):
               if k in graficos and graficos[k][0]]
 
     def nota_grafico(clave):
-        return bloque_nota(f"conclusiones/{clave}", f"nc-{clave}",
+        return bloque_nota(f"conclusiones/{clave}",
                            "Conclusiones · " + gt(clave, "titulo", graficos[clave][2]),
                            "Qué me dice este gráfico…")
 
@@ -360,7 +360,7 @@ def conclusiones(refs):
     if t.get("hallazgos"):
         hallazgos = ('<div class="hallazgos">' + "".join(
             f'<article><h3>{e(h["titulo"])}</h3><p>{e(h["texto"])}</p>'
-            + bloque_nota(f"conclusiones/hallazgo-{i}", f"nc-hallazgo-{i}",
+            + bloque_nota(f"conclusiones/hallazgo-{i}",
                           "Hallazgo · " + h["titulo"],
                           "¿Estás de acuerdo? Qué harías con esto…")
             + '</article>'
@@ -404,7 +404,7 @@ def conclusiones(refs):
   <header class="conclu-head">
     <h2>{e(t.get('titulo', 'Lo que dicen los 49 videos'))}</h2>
     <p>{e(t.get('intro', 'Tres cosas se repiten en los diez referentes y ninguna tiene que ver con el tamaño de la cuenta.'))}</p>
-    {bloque_nota("conclusiones/general", "nc-general", "Conclusiones · nota general",
+    {bloque_nota("conclusiones/general", "Conclusiones · nota general",
                  "Qué conclusiones saco yo del estudio…", rotulo="Notas sobre las conclusiones")}
   </header>
 
@@ -422,16 +422,26 @@ def conclusiones(refs):
 </section>"""
 
 
-def bloque_nota(doc, campo_id, titulo, placeholder, rotulo="Mis notas", filas=3, extra=""):
-    """Desplegable de notas que se guarda en la db como documento `doc`.
-    `titulo` es el contexto que se ve en el panel de notas."""
-    return f"""<details class="disc edit" data-doc="{e(doc)}" data-titulo="{e(titulo)}">
-      <summary>{e(rotulo)} <span class="dot" hidden aria-label="tiene notas"></span></summary>
-      <div class="disc-in">
-        <textarea class="campo" rows="{filas}" data-campo="notas"
-                  id="{e(campo_id)}" placeholder="{e(placeholder)}"></textarea>{extra}
-      </div>
+def bloque_nota(lugar, titulo, placeholder, rotulo="Mis notas", clase=""):
+    """Desplegable con el hilo de notas de `lugar`: las notas anteriores, una debajo de
+    otra, y un campo para añadir otra. Cada nota es un documento de la colección
+    `comentarios` de la db (`lugar`, `texto`, `autor`, `creado`). `titulo` es el contexto
+    que se ve en el panel de notas."""
+    return f"""<details class="disc edit hilo {clase}" data-hilo="{e(lugar)}" data-titulo="{e(titulo)}">
+      <summary>{e(rotulo)} <span class="n-hilo"></span></summary>
+      <div class="disc-in">{cuerpo_hilo(placeholder)}</div>
     </details>"""
+
+
+def cuerpo_hilo(placeholder):
+    return f"""
+        <ol class="hilo-lista"></ol>
+        <div class="hilo-nueva">
+          <textarea class="campo nueva" rows="2" aria-label="Nueva nota"
+                    placeholder="{e(placeholder)}"></textarea>
+          <p class="hilo-pie"><button type="button" class="btn hilo-add" disabled>Añadir nota</button>
+            <span class="hilo-ayuda">Ctrl + Enter</span></p>
+        </div>"""
 
 
 def bloque_guion(clave, guion, titulo):
@@ -603,13 +613,9 @@ def seccion(r, er_max):
       {extra}
       {stat(f"ER de sus {len(r['videos'])} videos", f"{coma(er_med)} %", "ER medio de los videos elegidos para el estudio")}
     </dl>
-    <details class="disc edit obs">
-      <summary>Observaciones de la cuenta <span class="dot" hidden aria-label="tiene notas"></span></summary>
-      <div class="disc-in">
-        <textarea class="campo" rows="3" data-campo="notas" id="on-{cid}"
-                  placeholder="Posicionamiento, tono, frecuencia, qué les funciona…"></textarea>
-      </div>
-    </details>
+    {bloque_nota(f"cuentas/{r['carpeta']}", f"{r['nombre']} · observaciones de la cuenta",
+                 "Posicionamiento, tono, frecuencia, qué les funciona…",
+                 rotulo="Observaciones de la cuenta", clase="obs")}
   </header>
   <div class="grid">{cards}</div>
 </section>"""
@@ -913,6 +919,26 @@ body:has(.visor[open]){overflow:hidden}
 .pn-txt{margin:0;font-size:.88rem;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
 .pn-meta{margin:0;font-size:.72rem;color:var(--ink-3);font-family:var(--mono)}
 .pn-vacio{margin:0;font-size:.84rem;color:var(--ink-3)}
+.pn-h{font-family:var(--display);font-weight:600;font-size:.95rem;margin:18px 0 0}
+.pn-gen{background:var(--surface);border:1px solid var(--line);border-radius:10px;
+        padding:2px 14px 14px;margin-top:12px}
+.pn-gen .pn-h{margin-top:12px}
+.pn-gen .pn-sub{margin-bottom:10px}
+
+/* hilos de notas: las anteriores, una debajo de otra, y el campo para añadir otra */
+.n-hilo{font-family:var(--mono);font-size:.74rem;font-weight:500;color:var(--accent)}
+.hilo-lista{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
+.hilo-lista:empty{display:none}
+.hilo-lista li{background:var(--sunk);border-radius:8px;padding:8px 10px;
+               display:flex;flex-direction:column;gap:4px;min-width:0}
+.hilo-pie{display:flex;align-items:center;gap:10px;margin:6px 0 0 !important}
+.hilo-ayuda{font-size:.7rem;color:var(--ink-3);font-family:var(--mono)}
+.campo.nueva{display:block}
+.pn-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.nb-borrar{font:inherit;background:none;border:0;padding:0;color:var(--ink-3);
+           cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.nb-borrar:hover,.nb-borrar.seguro{color:var(--accent)}
+.nb-borrar:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
 footer{border-top:1px solid var(--line);background:var(--surface)}
 footer .wrap{padding-block:22px 30px;font-size:.8rem;color:var(--ink-3)}
 footer p{margin:0 0 4px}
@@ -958,10 +984,7 @@ function guionDe(card){
 
 // editado = distinto del original que viene en la página (su defaultValue)
 function editado(c){ return c.value.trim() !== c.defaultValue.trim() }
-function tieneMarca(c){
-  if (c.dataset.campo === 'guion') return editado(c);
-  return c.dataset.campo === 'notas' && !!c.value.trim();
-}
+function tieneMarca(c){ return c.dataset.campo === 'guion' && editado(c) }
 function refrescaGuion(c){
   var cont = c.parentNode;
   var b = cont.querySelector('.g-restaurar');
@@ -969,7 +992,8 @@ function refrescaGuion(c){
   var el = c._doc, marca = el && el.querySelector('.dot');
   if (marca) marca.hidden = !editado(c);
 }
-document.querySelectorAll('[data-doc] .campo').forEach(function(c){
+// .campo[data-campo] = campos de un documento; los textareas de nota nueva no lo llevan
+document.querySelectorAll('[data-doc] .campo[data-campo]').forEach(function(c){
   c._doc = c.closest('[data-doc]');
 });
 
@@ -1113,8 +1137,10 @@ function marcar(s, txt){
 }
 
 function soloLectura(motivo){
+  soloLectura.activo = true;
   document.querySelectorAll('.campo').forEach(function(c){ c.readOnly = true });
-  document.querySelectorAll('.g-restaurar').forEach(function(b){ b.hidden = true });
+  document.querySelectorAll('.g-restaurar, .nb-borrar').forEach(function(b){ b.hidden = true });
+  document.querySelectorAll('.hilo-nueva').forEach(function(b){ b.hidden = true });
   marcar('', motivo);
 }
 
@@ -1139,7 +1165,7 @@ function soloLectura(motivo){
   var nodos = {}, orden = {}, campos = {};
   document.querySelectorAll('[data-doc]').forEach(function(el, i){
     nodos[el.dataset.doc] = el; orden[el.dataset.doc] = i;
-    campos[el.dataset.doc] = Array.prototype.slice.call(el.querySelectorAll('.campo'));
+    campos[el.dataset.doc] = Array.prototype.slice.call(el.querySelectorAll('.campo[data-campo]'));
   });
 
   // --- panel con todas las notas ---
@@ -1151,13 +1177,21 @@ function soloLectura(motivo){
   var panel = document.getElementById('notas');
   var pendiente, turno = 0;
 
+  // --- hilos de notas ---------------------------------------------------
+  // Cada nota es un documento de `comentarios` ({lugar, texto, autor, creado}). Las de
+  // antes de los hilos eran un único texto `notas` en el documento del sitio
+  // (cuentas/…, conclusiones/…): se enseñan como la primera nota de su hilo.
+  var hilos = {}, ordenHilo = {};
+  document.querySelectorAll('[data-hilo]').forEach(function(el, i){
+    hilos[el.dataset.hilo] = el; ordenHilo[el.dataset.hilo] = i;
+  });
+  var comentarios = {};                // id -> datos
+
   function abrir(ruta){
-    var el = nodos[ruta]; if (!el) return;
-    var d = el.matches('details') ? el : el.querySelector('details.edit');
-    if (!d) return;
-    d.open = true;
-    d.scrollIntoView({block: 'center', behavior: 'smooth'});
-    var c = d.querySelector('.campo');
+    var el = hilos[ruta]; if (!el) return;
+    if (el.matches('details')) el.open = true;
+    el.scrollIntoView({block: 'center', behavior: 'smooth'});
+    var c = el.querySelector('.campo.nueva');
     if (c) setTimeout(function(){ c.focus({preventScroll: true}) }, 400);
   }
 
@@ -1168,19 +1202,78 @@ function soloLectura(motivo){
     } catch (_) { return '' }
   }
 
-  async function pintaPanel(){
-    var mio = ++turno;
-    var notas = [];
-    Object.keys(docs).forEach(function(col){
+  function todasLasNotas(){
+    var out = [];
+    Object.keys(docs).forEach(function(col){            // las de antes de los hilos
       Object.keys(docs[col]).forEach(function(ruta){
-        var d = docs[col][ruta];
-        var txt = d && d.notas ? String(d.notas).trim() : '';
-        if (txt && nodos[ruta]) notas.push({ruta: ruta, txt: txt, autor: d.autor || null,
-                                             editado: typeof d.editado === 'number' ? d.editado : 0});
+        var d = docs[col][ruta], txt = d && d.notas ? String(d.notas).trim() : '';
+        if (txt && hilos[ruta]) out.push({id: null, ruta: ruta, txt: txt, autor: d.autor || null,
+                                          creado: typeof d.editado === 'number' ? d.editado : 0});
       });
     });
-    notas.sort(function(a, b){ return (b.editado - a.editado) || (orden[a.ruta] - orden[b.ruta]) });
+    Object.keys(comentarios).forEach(function(id){
+      var d = comentarios[id], txt = d && d.texto ? String(d.texto).trim() : '';
+      if (txt && hilos[d.lugar]) out.push({id: id, ruta: d.lugar, txt: txt, autor: d.autor || null,
+                                           creado: typeof d.creado === 'number' ? d.creado : 0});
+    });
+    return out;
+  }
 
+  function puedeBorrar(x){
+    return puedeEscribir && !soloLectura.activo && (x.autor ? x.autor === miId : true);
+  }
+
+  async function borrar(x, boton){
+    boton.disabled = true;
+    marcar('guardando', 'borrando…');
+    try {
+      if (x.id) await db.doc('comentarios/' + x.id).delete();
+      else await db.doc(x.ruta).update({notas: ''});
+      marcar('guardado', 'borrada');
+    } catch (_) { boton.disabled = false; marcar('error', 'no se pudo borrar') }
+  }
+
+  function itemNota(x, perfiles, conContexto){
+    var li = document.createElement('li');
+    if (conContexto){
+      var ctx = document.createElement('p'); ctx.className = 'pn-ctx';
+      var a = document.createElement('a'); a.href = '#';
+      a.textContent = hilos[x.ruta].dataset.titulo || x.ruta;
+      a.addEventListener('click', function(ev){ ev.preventDefault(); abrir(x.ruta) });
+      ctx.appendChild(a); li.appendChild(ctx);
+    }
+    var p = document.createElement('p'); p.className = 'pn-txt'; p.textContent = x.txt;
+    li.appendChild(p);
+    var m = document.createElement('p'); m.className = 'pn-meta';
+    var partes = [];
+    if (x.autor){
+      var pf = perfiles[x.autor];
+      partes.push(pf && pf.isMe ? 'tú' : ((pf && pf.name) || 'alguien'));
+    }
+    if (x.creado) partes.push(fechaCorta(x.creado));
+    var s = document.createElement('span'); s.textContent = partes.join(' · ');
+    m.appendChild(s);
+    if (!conContexto && puedeBorrar(x)){
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'nb-borrar'; b.textContent = 'Borrar';
+      b.addEventListener('click', function(){         // dos clics: el primero pide confirmación
+        if (!b.classList.contains('seguro')){
+          b.classList.add('seguro'); b.textContent = '¿Seguro? Borrar';
+          clearTimeout(b._t);
+          b._t = setTimeout(function(){ b.classList.remove('seguro'); b.textContent = 'Borrar' }, 3000);
+          return;
+        }
+        clearTimeout(b._t); borrar(x, b);
+      });
+      m.appendChild(b);
+    }
+    li.appendChild(m);
+    return li;
+  }
+
+  async function pintaNotas(){
+    var mio = ++turno;
+    var notas = todasLasNotas();
     var ids = notas.map(function(x){ return x.autor }).filter(function(x, i, a){
       return x && a.indexOf(x) === i;
     });
@@ -1188,35 +1281,56 @@ function soloLectura(motivo){
     if (usuario && ids.length){ try { perfiles = await usuario.profiles(ids) } catch (_) {} }
     if (mio !== turno) return;          // llego otro snapshot mientras tanto
 
+    // cada hilo, en orden de escritura
+    var porHilo = {};
+    notas.forEach(function(x){ (porHilo[x.ruta] = porHilo[x.ruta] || []).push(x) });
+    Object.keys(hilos).forEach(function(ruta){
+      var el = hilos[ruta], xs = (porHilo[ruta] || []).slice();
+      xs.sort(function(a, b){ return a.creado - b.creado });
+      var ol = el.querySelector('.hilo-lista');
+      ol.replaceChildren.apply(ol, xs.map(function(x){ return itemNota(x, perfiles, false) }));
+      var cuenta = el.querySelector('.n-hilo');
+      if (cuenta) cuenta.textContent = xs.length ? '· ' + xs.length : '';
+    });
+
+    // el panel: todas menos las generales, que ya se ven en su hilo, lo más reciente primero
     var n = notas.length;
     cuentaNav.textContent = n ? String(n) : '';
     cuentaPanel.textContent = n ? '(' + n + ')' : '';
-    vacio.hidden = n > 0;
-    lista.replaceChildren();
-    notas.forEach(function(x){
-      var li = document.createElement('li');
-      var ctx = document.createElement('p'); ctx.className = 'pn-ctx';
-      var a = document.createElement('a'); a.href = '#';
-      a.textContent = nodos[x.ruta].dataset.titulo || x.ruta;
-      a.addEventListener('click', function(ev){ ev.preventDefault(); abrir(x.ruta) });
-      ctx.appendChild(a);
-      var p = document.createElement('p'); p.className = 'pn-txt'; p.textContent = x.txt;
-      li.appendChild(ctx); li.appendChild(p);
-      var partes = [];
-      if (x.autor){
-        var pf = perfiles[x.autor];
-        partes.push(pf && pf.isMe ? 'tú' : ((pf && pf.name) || 'alguien'));
-      }
-      if (x.editado) partes.push(fechaCorta(x.editado));
-      if (partes.length){
-        var m = document.createElement('p'); m.className = 'pn-meta';
-        m.textContent = partes.join(' · ');
-        li.appendChild(m);
-      }
-      lista.appendChild(li);
-    });
+    var sueltas = notas.filter(function(x){ return x.ruta !== 'estudio/general' });
+    sueltas.sort(function(a, b){ return (b.creado - a.creado) || (ordenHilo[a.ruta] - ordenHilo[b.ruta]) });
+    vacio.hidden = sueltas.length > 0;
+    lista.replaceChildren.apply(lista, sueltas.map(function(x){ return itemNota(x, perfiles, true) }));
   }
-  function programaPanel(){ clearTimeout(pendiente); pendiente = setTimeout(pintaPanel, 150) }
+  function programaPanel(){ clearTimeout(pendiente); pendiente = setTimeout(pintaNotas, 150) }
+
+  // añadir una nota al hilo
+  function enviar(el){
+    var c = el.querySelector('.campo.nueva'), b = el.querySelector('.hilo-add');
+    var txt = c.value.trim();
+    if (!txt || c.readOnly || b.disabled) return;
+    b.disabled = true;
+    marcar('guardando', 'guardando…');
+    db.collection('comentarios').add({lugar: el.dataset.hilo, texto: txt,
+                                      autor: miId, creado: Date.now()})
+      .then(function(){
+        if (c.value.trim() === txt) c.value = '';        // si siguió escribiendo, no se lo borro
+        b.disabled = !c.value.trim();
+        marcar('guardado', 'guardado');
+      }, function(err){
+        b.disabled = false;
+        if (err && err.code === 'quota_exceeded') marcar('error', 'la base de datos está llena');
+        else marcar('error', 'no se pudo guardar');
+      });
+  }
+  Object.keys(hilos).forEach(function(ruta){
+    var el = hilos[ruta], c = el.querySelector('.campo.nueva'), b = el.querySelector('.hilo-add');
+    c.addEventListener('input', function(){ b.disabled = c.readOnly || !c.value.trim() });
+    c.addEventListener('keydown', function(ev){
+      if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)){ ev.preventDefault(); enviar(el) }
+    });
+    b.addEventListener('click', function(){ enviar(el) });
+  });
 
   document.getElementById('ir-notas').addEventListener('click', function(){ panel.open = true });
 
@@ -1253,7 +1367,18 @@ function soloLectura(motivo){
   }
   escucha('cuentas');
   escucha('guiones');
-  escucha('conclusiones');
+  escucha('conclusiones');              // solo por las notas de antes de los hilos
+
+  db.collection('comentarios').onSnapshot(function(snap){
+    clearTimeout(espera);
+    if (estado.textContent === 'conectando…') marcar('', '');
+    comentarios = {};
+    snap.docs.forEach(function(d){ comentarios[d.id] = d.data() });
+    programaPanel();
+  }, function(err){
+    clearTimeout(espera);
+    soloLectura(err.code === 'revoked' ? 'guardado no disponible' : 'error al leer');
+  });
 
   // una escritura cada vez por documento
   var colas = {};
@@ -1282,19 +1407,20 @@ function soloLectura(motivo){
         cuerpo.guion = editado(c) ? c.value : '';   // vacío = el original de la página
       } else { cuerpo[c.dataset.campo] = v; }
     });
+    // set() reemplaza el documento entero: conserva la nota de antes de los hilos
+    var previo = (docs[el.dataset.doc.split('/')[0]] || {})[el.dataset.doc];
+    if (previo && previo.notas) cuerpo.notas = previo.notas;
     cuerpo.autor = miId;                 // quien lo edito por ultima vez (id, nunca el nombre)
     cuerpo.editado = Date.now();
     return cuerpo;
   }
 
   var temporizadores = {};
-  document.querySelectorAll('[data-doc] .campo').forEach(function(c){
+  document.querySelectorAll('[data-doc] .campo[data-campo]').forEach(function(c){
     var el = c.closest('[data-doc]'), ruta = el.dataset.doc;
     c.addEventListener('input', function(){
       if (c.readOnly) return;
-      var marca = el.querySelector('.dot');
       if (c.dataset.campo === 'guion') refrescaGuion(c);
-      else if (marca && c.dataset.campo === 'notas') marca.hidden = !c.value.trim();
       clearTimeout(temporizadores[ruta]);
       temporizadores[ruta] = setTimeout(function(){
         temporizadores[ruta] = null; guarda(ruta, cuerpoDe(el));
@@ -1371,7 +1497,12 @@ def main():
 <main class="wrap">
 <details class="panel-notas" id="notas">
   <summary><span class="pn-tit">Notas del estudio</span> <span class="pn-n" id="pn-n"></span></summary>
-  <p class="pn-sub">Todo lo anotado en la página, lo más reciente primero. Haz clic en una para ir a ella.</p>
+  <div class="pn-gen hilo" data-hilo="estudio/general" data-titulo="Notas generales del estudio">
+    <h3 class="pn-h">Notas generales</h3>
+    <p class="pn-sub">Lo que sacas del estudio en conjunto, sin atarlo a una cuenta ni a un gráfico.</p>{cuerpo_hilo("Qué me llevo de este estudio…")}
+  </div>
+  <h3 class="pn-h">Notas en la página</h3>
+  <p class="pn-sub">Lo anotado en cuentas, gráficos y hallazgos, lo más reciente primero. Haz clic en una para ir a ella.</p>
   <ol class="pn-lista" id="pn-lista"></ol>
   <p class="pn-vacio" id="pn-vacio">Todavía no hay notas.</p>
 </details>

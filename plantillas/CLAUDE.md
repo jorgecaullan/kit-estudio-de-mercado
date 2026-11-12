@@ -262,6 +262,11 @@ nuevos de `_web/media/<Referente>/` en `files`. La primera vez declara
 `capabilities: {"db": {}, "user": {}}`; en las siguientes no hace falta repetirlo.
 Reutiliza siempre el mismo `file_path` para que la URL no cambie.
 
+Lo que el usuario escribe en la página se guarda en la base de datos del artifact (léela
+con `ArtifactData`): los guiones editados en `guiones`, y las notas en `comentarios`, un
+documento por nota con `lugar` (`estudio/general`, `cuentas/<Carpeta>`,
+`conclusiones/<grafico>` o `conclusiones/hallazgo-<n>`), `texto`, `autor` y `creado`.
+
 ## Lo que hay que comprobar en cada tanda
 
 Estos cinco casos aparecieron en un estudio real de 49 videos. Compruébalos siempre:
