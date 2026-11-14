@@ -22,10 +22,11 @@ Eso crea la carpeta con su `estudio.json`, su `familias.json`, su `produccion.js
 
 | Archivo | Para qué |
 |---|---|
-| `scripts/comun.py` | rutas, carga de `estudio.json`, localización de ffmpeg y yt-dlp, formato |
+| `scripts/comun.py` | rutas, carga de `estudio.json`, localización de ffmpeg y yt-dlp, descarga de videos (`bajar_video`), formato |
 | `scripts/comprobar_entorno.py` | dice qué falta instalar y con qué comando |
 | `scripts/nuevo_estudio.py` | crea la carpeta de un estudio nuevo; con `--desde`, la versión siguiente de otro |
 | `scripts/remoto/reels_cuenta.py` | bloque que se pega en el workbench de Composio: baja los reels y el perfil de una cuenta |
+| `scripts/remoto/urls_video.py` | bloque para el workbench: URL del mp4 y caption de unos reels, para cuando Instagram bloquea `yt-dlp` (`--urls`) |
 | `scripts/importar_reels.py` | trae ese resultado a `<Carpeta>/reels.json` y da de alta la cuenta en `referentes.json` |
 | `scripts/metricas.py` | reglas de la búsqueda: reel pagado, likes ocultos, fijados, media de la cuenta, elección de videos |
 | `scripts/analizar_cuenta.py` | views y ER promedio de cada cuenta en sus últimos 12 reels no pagados |
@@ -50,7 +51,7 @@ Todos los scripts aceptan `--estudio <ruta>`; sin él usan la carpeta actual.
   puede decidir con cifras (nivel de producción, si el video es replicable) lo escribe
   Claude en `<Carpeta>/revision.json` y `metricas.py` solo lo aplica. Si cambian,
   cámbialas ahí y en la explicación de `plantillas/CLAUDE.md`, que es lo que lee Claude.
-- `scripts/remoto/reels_cuenta.py` no corre en local: usa `run_composio_tool` y
+- `scripts/remoto/*.py` no corren en local: usa `run_composio_tool` y
   `upload_local_file`, que solo existen en el workbench de Composio.
 - `generar_web.py` genera HTML plano: los gráficos son barras en HTML y CSS, no SVG,
   para que el texto siga siendo legible a 400 px de ancho.

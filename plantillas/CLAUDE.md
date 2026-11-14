@@ -107,6 +107,16 @@ cuenta; con `REELS = 80`, unas 10. Toda la búsqueda, descartes incluidos, ronda
 funcionan con la cuenta instantánea de Composio. Para descubrir cuentas, usa la búsqueda
 web.
 
+Pega los bloques remotos de uno en uno. Si subes varios archivos a la vez desde hilos,
+las URL que imprime el workbench se cruzan entre archivos.
+
+**Cuando Instagram bloquea la descarga.** A partir de unas decenas de videos, `yt-dlp`
+falla con «rate-limit» o «login page» y los scripts lo dicen. Entonces pega
+`{{KIT}}/scripts/remoto/urls_video.py` en el workbench con los shortcodes en la primera
+línea: saca la URL del mp4 y el caption entero de cada reel (unos 0,001 $ por video).
+Pasa la `url` que imprime con `--urls` a `revisar_candidatos.py` o a
+`nuevo_referente.py`. Las URL del mp4 caducan en unas horas: úsalas enseguida.
+
 ### Paso 1. Entender el rubro
 
 El primer mensaje dirá qué busca el usuario y cómo quiere posicionarse. Antes de buscar,

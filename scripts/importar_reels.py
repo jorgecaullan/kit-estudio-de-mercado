@@ -6,23 +6,15 @@
 Guarda <Carpeta>/reels.json (fusionando con lo que ya hubiera) y apunta la cuenta en
 referentes.json con su perfil: seguidores, bio y web.
 """
-import json
 import os
 import sys
-import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import comun as c
 
 
 def leer(origen):
-    if os.path.exists(origen):
-        return json.load(open(origen, encoding="utf-8"))
-    if not origen.startswith("https://"):
-        sys.exit(f"No es ni un archivo ni una URL https: {origen}")
-    pet = urllib.request.Request(origen, headers={"User-Agent": "kit-estudio-mercado"})
-    with urllib.request.urlopen(pet, timeout=60) as r:   # sigue la redireccion a R2
-        return json.loads(r.read().decode("utf-8"))
+    return c.leer_json(origen)
 
 
 def main():

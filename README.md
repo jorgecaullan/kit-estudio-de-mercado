@@ -70,7 +70,9 @@ python scripts/elegir_videos.py --estudio "." GaryVee
 ```
 La búsqueda de referentes. Los reels se bajan pegando `scripts/remoto/reels_cuenta.py` en
 el workbench de Composio; estos scripts los traen, calculan las medias de cada
-cuenta y eligen sus videos.
+cuenta y eligen sus videos. Si Instagram bloquea la descarga anónima, `scripts/remoto/urls_video.py`
+saca las URL de los mp4 y se pasan con `--urls` a `revisar_candidatos.py` y
+`nuevo_referente.py`.
 
 ```bash
 python scripts/nuevo_referente.py --estudio "." Boxmagic https://instagram.com/p/XXX ...

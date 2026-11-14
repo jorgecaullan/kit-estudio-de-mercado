@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import urllib.request
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLANTILLAS = os.path.join(KIT, "plantillas")
@@ -184,6 +185,58 @@ def ytdlp():
 def correr(cmd):
     return subprocess.run(cmd, capture_output=True, text=True,
                           encoding="utf-8", errors="replace")
+
+
+def leer_json(origen):
+    """JSON de un archivo local o de una URL https (las que sube el workbench)."""
+    if os.path.exists(origen):
+        return json.load(open(origen, encoding="utf-8"))
+    if not origen.startswith("https://"):
+        sys.exit(f"No es ni un archivo ni una URL https: {origen}")
+    pet = urllib.request.Request(origen, headers={"User-Agent": "kit-estudio-mercado"})
+    with urllib.request.urlopen(pet, timeout=60) as r:   # sigue la redireccion a R2
+        return json.loads(r.read().decode("utf-8"))
+
+
+def urls_video(origen):
+    """{shortcode: url del mp4} de scripts/remoto/urls_video.py (archivo o URL)."""
+    if not origen:
+        return {}
+    datos = leer_json(origen)
+    return {sc: (v.get("video") if isinstance(v, dict) else v)
+            for sc, v in datos.items() if v}
+
+
+BLOQUEO = ("rate-limit", "login page", "login required", "401", "429")
+
+
+def bajar_video(sc, dst, urls=None):
+    """Baja el reel `sc` a `dst`. Primero la URL directa si la hay (--urls); si no,
+    yt-dlp. Devuelve None si todo fue bien o el motivo del fallo."""
+    if (urls or {}).get(sc):
+        try:
+            pet = urllib.request.Request(urls[sc], headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(pet, timeout=120) as r, open(dst, "wb") as f:
+                shutil.copyfileobj(r, f)
+            if os.path.getsize(dst) > 0:
+                return None
+        except Exception as ex:   # la URL caduca a las pocas horas: probamos yt-dlp
+            if os.path.exists(dst):
+                os.remove(dst)
+            fallo = f"la URL directa falló ({ex}); "
+        else:
+            fallo = ""
+    else:
+        fallo = ""
+    r = correr([ytdlp(), "--no-warnings", "-o", dst, "-f", "mp4/best",
+                f"https://www.instagram.com/reel/{sc}/"])
+    if os.path.exists(dst):
+        return None
+    if any(b in r.stderr for b in BLOQUEO):
+        return (fallo + "Instagram bloquea la descarga anónima por exceso de peticiones. "
+                "Saca las URL de los videos con scripts/remoto/urls_video.py y vuelve a "
+                "ejecutar con --urls <url>.")
+    return fallo + (r.stderr.strip().splitlines() or ["yt-dlp no dijo nada"])[-1][-300:]
 
 
 # --- datos -------------------------------------------------------------

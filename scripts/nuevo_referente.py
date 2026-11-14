@@ -8,6 +8,9 @@ Con --seleccion toma los links de <Carpeta>/seleccion.json (lo deja elegir_video
 como los play counts ya vienen de reels.json, deja views.json relleno y fichas.json con la
 cabecera de la cuenta. Avisa de links repetidos y de si faltan videos.
 
+Si Instagram bloquea la descarga anonima, saca las URL de los videos con
+scripts/remoto/urls_video.py y pasalas con --urls <url>.
+
 No baja lo que ya tiene: un mp4 de <Carpeta>/candidatos/ (lo dejo revisar_candidatos.py)
 se mueve a su sitio, y si el estudio es una version nueva ("estudio_anterior" en
 estudio.json) se copian de alli el mp4, el frame, la transcripcion y la ficha del video.
@@ -93,13 +96,15 @@ def main():
         (["links"], {"nargs": "*", "help": "Links de Instagram"}),
         (["--seleccion"], {"action": "store_true",
                            "help": "Usar los links de seleccion.json en vez de pasarlos"}),
+        (["--urls"], {"default": None,
+                      "help": "JSON {shortcode: url del mp4} de scripts/remoto/urls_video.py"}),
         (["--solo-descargar"], {"action": "store_true",
                                 "help": "No lanzar el procesado al terminar"}),
     ])
     a = p.parse_args()
     est = c.estudio(a.estudio)
     cfg = c.config(est)
-    ytdlp = c.ytdlp()
+    urls = c.urls_video(a.urls)
 
     carpeta = os.path.join(est, a.referente)
     os.makedirs(carpeta, exist_ok=True)
@@ -136,9 +141,8 @@ def main():
         if de:
             print(f"  {sc}: reutilizado de {de}")
             continue
-        r = c.correr([ytdlp, "--no-warnings", "-o", dst, "-f", "mp4/best",
-                      f"https://www.instagram.com/reel/{sc}/"])
-        print(f"  {sc}: {'descargado' if os.path.exists(dst) else 'ERROR ' + r.stderr[-300:]}")
+        fallo = c.bajar_video(sc, dst, urls)
+        print(f"  {sc}: {'descargado' if not fallo else 'ERROR ' + fallo}")
 
     # plantilla de views para rellenar con los play counts
     vpath = os.path.join(carpeta, "views.json")

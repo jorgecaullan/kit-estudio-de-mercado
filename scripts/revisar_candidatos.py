@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Paso 4 de la busqueda: prepara la revision de los candidatos de una cuenta.
 
-  python -I scripts/revisar_candidatos.py --estudio "." Carpeta [SC ...]
+  python -I scripts/revisar_candidatos.py --estudio "." Carpeta [SC ...] [--urls <url>]
 
 Sin shortcodes toma los `pendientes` de <Carpeta>/seleccion.json (los deja
 elegir_videos.py). De cada uno baja el mp4 a <Carpeta>/candidatos/ y saca una tira de 12
@@ -11,6 +11,9 @@ llevar al nicho del usuario; eso se escribe en <Carpeta>/revision.json:
 
   {"SC": {"nivel": "Fácil", "por_que": "…", "replicable": true, "adaptacion": "…"}}
   {"SC": {"nivel": "Muy difícil", "por_que": "…", "replicable": false, "motivo": "…"}}
+
+Si Instagram bloquea la descarga anonima, saca las URL de los videos con
+scripts/remoto/urls_video.py y pasalas con --urls.
 
 Los mp4 de candidatos/ no los procesa procesar.py; nuevo_referente.py los reutiliza si el
 video acaba elegido, para no bajarlo otra vez.
@@ -49,10 +52,13 @@ def main():
     p = c.argumentos("Baja los candidatos de una cuenta y les saca una tira de fotogramas", [
         (["carpeta"], {"help": "Carpeta del referente"}),
         (["codigos"], {"nargs": "*", "help": "Shortcodes (por defecto, los pendientes)"}),
+        (["--urls"], {"default": None,
+                      "help": "JSON {shortcode: url del mp4} de scripts/remoto/urls_video.py"}),
     ])
     a = p.parse_args()
     est = c.estudio(a.estudio)
-    ffmpeg, ytdlp = c.ffmpeg(), c.ytdlp()
+    ffmpeg = c.ffmpeg()
+    urls = c.urls_video(a.urls)
     base = os.path.join(est, a.carpeta)
 
     sel = c.jload(os.path.join(base, "seleccion.json")) or {}
@@ -71,14 +77,14 @@ def main():
     for sc in codigos:
         mp4 = os.path.join(dest, sc + ".mp4")
         origen = os.path.join(anterior, a.carpeta, sc + ".mp4") if anterior else None
+        fallo = None
         if not os.path.exists(mp4):
             if origen and os.path.exists(origen):
                 shutil.copy(origen, mp4)
             else:
-                c.correr([ytdlp, "--no-warnings", "-o", mp4, "-f", "mp4/best",
-                          f"https://www.instagram.com/reel/{sc}/"])
+                fallo = c.bajar_video(sc, mp4, urls)
         estado = tira(mp4, os.path.join(dest, sc + ".jpg"), ffmpeg) \
-            if os.path.exists(mp4) else "ERROR: no se pudo descargar"
+            if os.path.exists(mp4) else f"ERROR: {fallo}"
 
         r = reels.get(sc) or pendientes.get(sc) or {}
         print(f"\n--- {sc}  {c.miles(r.get('views'))} views"
