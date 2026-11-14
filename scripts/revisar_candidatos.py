@@ -60,7 +60,8 @@ def main():
     codigos = a.codigos or list(pendientes)
     if not codigos:
         sys.exit(f"{a.carpeta} no tiene candidatos pendientes: ejecuta elegir_videos.py.")
-    reels = (c.jload(os.path.join(base, "reels.json")) or {}).get("reels", {})
+    datos = c.jload(os.path.join(base, "reels.json")) or {}
+    reels, cuenta = datos.get("reels", {}), (datos.get("cuenta") or sel.get("cuenta") or "")
     rev = c.revision(est, a.carpeta)
     anterior = c.estudio_anterior(est)
     prod_ant = (c.jload(os.path.join(anterior, "produccion.json")) or {}) if anterior else {}
@@ -84,7 +85,7 @@ def main():
               + (f"  {round(r['dur'])} s" if r.get("dur") else "")
               + ("  [ya revisado]" if sc in rev else ""))
         print(f"  tira: {a.carpeta}/candidatos/{sc}.jpg ({estado})")
-        if r.get("autor") and r["autor"].lower() != (sel.get("cuenta") or "").lower():
+        if r.get("autor") and r["autor"].lower() != cuenta.lower():
             print(f"  lo publica @{r['autor']}")
         previo = prod_ant.get(f"{a.carpeta}/{sc}")
         if previo:
