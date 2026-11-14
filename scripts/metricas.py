@@ -21,8 +21,28 @@ def likes_ocultos(r):
     """Con el contador oculto la API devuelve un numero pequeno y falso (un 3, un 0) con
     mas comentarios que likes. Un reel de "comenta X y te lo mando" tambien tiene muchos
     comentarios, pero sus likes siguen siendo del orden del 1 % de las views, no del 0,1."""
+    if r.get("likes_ocultos"):      # lo marca marcar_likes_ocultos() mirando la cuenta
+        return True
     likes, coms, views = r.get("likes"), r.get("coms") or 0, r.get("views") or 0
     return likes is not None and likes < coms and likes < views * 0.001
+
+
+def marcar_likes_ocultos(reels):
+    """Con el contador oculto, la API repite el mismo numero pequeno en casi todos los
+    reels de la cuenta (un 3 en todos), aunque las views vayan de 200 a 5.000. Un reel con
+    menos comentarios que ese numero se escapa de likes_ocultos(); mirando la cuenta
+    entera, no. Marca esos reels con "likes_ocultos": True."""
+    con_likes = [r for r in reels if r.get("likes") is not None and r.get("views")]
+    if len(con_likes) < 5:
+        return
+    cuenta = {}
+    for r in con_likes:
+        cuenta[r["likes"]] = cuenta.get(r["likes"], 0) + 1
+    valor, veces = max(cuenta.items(), key=lambda kv: kv[1])
+    if valor <= 5 and veces >= len(con_likes) * 0.6:
+        for r in con_likes:
+            if r["likes"] == valor:
+                r["likes_ocultos"] = True
 
 
 def motivo_pagado(r, umbral):
@@ -42,6 +62,7 @@ def cronologia(reels):
     Los fijados se cuelan al principio de la primera pagina aunque sean de hace anos. Un
     fijado solo es "de los ultimos N" si su fecha cae dentro del tramo que se ha bajado
     entero, es decir, no es anterior al reel no fijado mas viejo que tenemos."""
+    marcar_likes_ocultos(reels)
     normales = [r for r in reels if not r.get("fijado")]
     if not normales:
         return []
