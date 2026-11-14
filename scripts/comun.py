@@ -121,6 +121,12 @@ def ficha_cuenta(lista, cuenta=None, carpeta=None):
     return None
 
 
+def referentes_con_seleccion(est):
+    """Carpetas que ya tienen seleccion.json (paso 4 de la busqueda)."""
+    return [d for d in sorted(os.listdir(est))
+            if os.path.exists(os.path.join(est, d, "seleccion.json"))]
+
+
 def referentes(est):
     """Carpetas de referente: las que tienen datos.json, en orden alfabetico."""
     salida = []

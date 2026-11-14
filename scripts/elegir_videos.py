@@ -56,6 +56,14 @@ def main():
     if nivel_max not in niveles:
         sys.exit(f"produccion_maxima = {nivel_max!r} no es un nivel de produccion.json: "
                  + ", ".join(niveles))
+    # un reel que ya eligio otra cuenta del estudio (colaboraciones) no se repite
+    otras = {}
+    for d in c.referentes_con_seleccion(est):
+        if d != a.carpeta:
+            for x in (c.jload(os.path.join(est, d, "seleccion.json")) or {}).get("elegidos", []):
+                otras[x["sc"]] = d
+    repetidos = [r for r in reels if r.get("sc") in otras]
+    reels = [r for r in reels if r.get("sc") not in otras]
     rev = c.revision(est, a.carpeta)
     res = m.elegir(reels, mt["views_promedio"], mt.get("er_promedio"), cuenta,
                    n=n, k=k, umbral=cfg["er_pagado"],
@@ -83,6 +91,8 @@ def main():
             extra.append(x["aviso"])
         print(f"  {x['sc']:13} {c.miles(x['views']):>12} views  x{c.coma(x['veces_media'], 1):>5}"
               f"  ER {er:>8}  {x['fecha']}  {' | '.join(e for e in extra if e)}")
+    for r in repetidos:
+        print(f"  {r['sc']:13} ya está elegido en {otras[r['sc']]}: no se repite aquí")
     if res["rechazados"]:
         print("\nDescartados al revisarlos:")
         for x in res["rechazados"]:
@@ -96,7 +106,11 @@ def main():
         print(f"  2. Mira cada tira y escribe su entrada en {a.carpeta}/revision.json")
         print("  3. Vuelve a ejecutar este script.")
         return
-    minimo = cfg["min_videos_replicables"]
+    # excepcion acordada con el usuario para esta cuenta: "min_videos" en referentes.json
+    minimo = ficha.get("min_videos", cfg["min_videos_replicables"])
+    if minimo != cfg["min_videos_replicables"]:
+        print(f"\nExcepción: mínimo de {minimo} videos para esta cuenta "
+              f"({ficha.get('excepcion') or 'sin motivo apuntado'}).")
     if len(res["elegidos"]) < minimo:
         print(f"\nCUENTA DESCARTADA: solo {len(res['elegidos'])} videos replicables (mínimo "
               f"{minimo}). Márcala 'descartado' en referentes.json, díselo al usuario y busca "

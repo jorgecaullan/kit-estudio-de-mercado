@@ -293,8 +293,13 @@ Revisa la salida antes de pasar a la siguiente cuenta:
 - **Descartados al revisarlos**: dile al usuario cuántos ha perdido cada cuenta por
   producción y cuántos por no ser replicables.
 - **Menos de `min_videos_replicables` (3)**: la cuenta no sirve. Márcala `descartado` con
-  el motivo, díselo al usuario y busca otra que la sustituya (paso 2).
+  el motivo, díselo al usuario y busca otra que la sustituya (paso 2). Si el usuario
+  prefiere quedársela igual (un formato que no encuentra en otra cuenta), apunta en su
+  entrada de `referentes.json` `"min_videos": 2` y `"excepcion": "<por qué>"`, y vuelve a
+  ejecutar `elegir_videos.py`.
 - **Lo publica @otra**: es un post de otra cuenta. Sus views son de la audiencia del otro.
+- **Ya está elegido en otra cuenta**: las colaboraciones salen en el feed de las dos
+  cuentas. Se queda en la primera que lo elige; elige primero la cuenta que lo publica.
 - **Entre 3 y 4**: díselo al usuario. No se rellena con videos por debajo del promedio
   ni con los descartados.
 
