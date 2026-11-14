@@ -93,6 +93,12 @@ def main():
     model = WhisperModel(modelo, device="cpu", compute_type="int8")
 
     conocidos = (c.jload(os.path.join(base, "reels.json")) or {}).get("reels", {})
+    # idioma y duracion de lo ya transcrito: de este datos.json o del estudio anterior
+    previos = {}
+    anterior = c.estudio_anterior(est)
+    for d in ([os.path.join(anterior, a.referente)] if anterior else []) + [base]:
+        for v in (c.jload(os.path.join(d, "datos.json")) or {}).get("videos", []):
+            previos[v.get("shortcode")] = v
     datos = []
     for v in vids:
         sc = os.path.splitext(v)[0]
@@ -105,7 +111,8 @@ def main():
         gpath = os.path.join(base, "guiones", sc + ".txt")
         if os.path.exists(gpath):
             texto = open(gpath, encoding="utf-8").read()
-            idioma, dur = "?", None
+            pv = previos.get(sc) or {}
+            idioma, dur = pv.get("idioma_audio") or "?", pv.get("duracion_s")
             print("  guion : ya existia", flush=True)
         else:
             segs, info = model.transcribe(wav, beam_size=5, vad_filter=True)

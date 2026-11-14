@@ -1,0 +1,102 @@
+# -*- coding: utf-8 -*-
+"""Paso 4 de la busqueda: prepara la revision de los candidatos de una cuenta.
+
+  python -I scripts/revisar_candidatos.py --estudio "." Carpeta [SC ...]
+
+Sin shortcodes toma los `pendientes` de <Carpeta>/seleccion.json (los deja
+elegir_videos.py). De cada uno baja el mp4 a <Carpeta>/candidatos/ y saca una tira de 12
+fotogramas repartidos por todo el video (<Carpeta>/candidatos/<SC>.jpg). Con la tira y el
+caption se decide si el video se puede producir sin productora y si su idea se puede
+llevar al nicho del usuario; eso se escribe en <Carpeta>/revision.json:
+
+  {"SC": {"nivel": "Fácil", "por_que": "…", "adaptable": true, "adaptacion": "…"}}
+  {"SC": {"nivel": "Muy difícil", "por_que": "…", "adaptable": false, "motivo": "…"}}
+
+Los mp4 de candidatos/ no los procesa procesar.py; nuevo_referente.py los reutiliza si el
+video acaba elegido, para no bajarlo otra vez.
+"""
+import os
+import shutil
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import comun as c
+
+FOTOGRAMAS = 12
+
+
+def duracion(ruta):
+    r = c.correr([c.ffprobe(), "-v", "error", "-show_entries", "format=duration",
+                  "-of", "default=nw=1:nk=1", ruta])
+    try:
+        return float(r.stdout.strip())
+    except ValueError:
+        return None
+
+
+def tira(src, dst, ffmpeg):
+    """12 fotogramas repartidos por todo el video, en dos filas de seis."""
+    if os.path.exists(dst):
+        return "ya existía"
+    dur = duracion(src) or 60
+    r = c.correr([ffmpeg, "-y", "-loglevel", "error", "-i", src, "-vf",
+                  f"fps={FOTOGRAMAS / dur:.4f},scale=240:-1,tile=6x2",
+                  "-frames:v", "1", "-q:v", "3", dst])
+    return "ok" if os.path.exists(dst) else "ERROR " + r.stderr[-200:]
+
+
+def main():
+    p = c.argumentos("Baja los candidatos de una cuenta y les saca una tira de fotogramas", [
+        (["carpeta"], {"help": "Carpeta del referente"}),
+        (["codigos"], {"nargs": "*", "help": "Shortcodes (por defecto, los pendientes)"}),
+    ])
+    a = p.parse_args()
+    est = c.estudio(a.estudio)
+    ffmpeg, ytdlp = c.ffmpeg(), c.ytdlp()
+    base = os.path.join(est, a.carpeta)
+
+    sel = c.jload(os.path.join(base, "seleccion.json")) or {}
+    pendientes = {x["sc"]: x for x in sel.get("pendientes", [])}
+    codigos = a.codigos or list(pendientes)
+    if not codigos:
+        sys.exit(f"{a.carpeta} no tiene candidatos pendientes: ejecuta elegir_videos.py.")
+    reels = (c.jload(os.path.join(base, "reels.json")) or {}).get("reels", {})
+    rev = c.revision(est, a.carpeta)
+    anterior = c.estudio_anterior(est)
+    prod_ant = (c.jload(os.path.join(anterior, "produccion.json")) or {}) if anterior else {}
+
+    dest = os.path.join(base, "candidatos")
+    os.makedirs(dest, exist_ok=True)
+    for sc in codigos:
+        mp4 = os.path.join(dest, sc + ".mp4")
+        origen = os.path.join(anterior, a.carpeta, sc + ".mp4") if anterior else None
+        if not os.path.exists(mp4):
+            if origen and os.path.exists(origen):
+                shutil.copy(origen, mp4)
+            else:
+                c.correr([ytdlp, "--no-warnings", "-o", mp4, "-f", "mp4/best",
+                          f"https://www.instagram.com/reel/{sc}/"])
+        estado = tira(mp4, os.path.join(dest, sc + ".jpg"), ffmpeg) \
+            if os.path.exists(mp4) else "ERROR: no se pudo descargar"
+
+        r = reels.get(sc) or pendientes.get(sc) or {}
+        print(f"\n--- {sc}  {c.miles(r.get('views'))} views"
+              + (f"  {round(r['dur'])} s" if r.get("dur") else "")
+              + ("  [ya revisado]" if sc in rev else ""))
+        print(f"  tira: {a.carpeta}/candidatos/{sc}.jpg ({estado})")
+        if r.get("autor") and r["autor"].lower() != (sel.get("cuenta") or "").lower():
+            print(f"  lo publica @{r['autor']}")
+        previo = prod_ant.get(f"{a.carpeta}/{sc}")
+        if previo:
+            nivel = previo.get("nivel") if isinstance(previo, dict) else previo
+            print(f"  en el estudio anterior: {nivel}")
+        print("  caption: " + " ".join((r.get("caption") or "—").split())[:400])
+
+    print(f"\nMira cada tira y escribe su entrada en {a.carpeta}/revision.json:")
+    print('  "SC": {"nivel": "<nivel de produccion.json>", "por_que": "<qué recursos usa>",')
+    print('         "adaptable": true, "adaptacion": "<la idea llevada al nicho del brief>"}')
+    print('  (o "adaptable": false con "motivo"). Después vuelve a ejecutar elegir_videos.py.')
+
+
+if __name__ == "__main__":
+    main()

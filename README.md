@@ -2,7 +2,8 @@
 
 Herramientas para montar un estudio de la competencia en Instagram: cuentas qué buscas
 y Claude encuentra los referentes y elige sus videos, o le pasas tú los links de los más
-vistos de cada uno. Sale una web navegable con el video
+vistos de cada uno. El objetivo es salir con ideas de video probadas que puedas copiar o
+adaptar a tu nicho y grabar tú mismo, sin una productora. Sale una web navegable con el video
 reproducible, las métricas, el guion traducido y, al completar el estudio, un resumen
 gráfico con las conclusiones.
 
@@ -35,13 +36,26 @@ que hay que vigilar.
 
 1. Claude te pregunta por tu oferta, tu cliente y tu posicionamiento.
 2. Te propone 3 referentes con sus cifras reales y, con lo que le digas, completa 10.
-   Al menos 6 hablan en inglés.
+   Al menos 6 hablan en inglés y al menos 5 le hablan a tu mismo cliente: competidores
+   o proveedores de ese cliente (quien le vende equipamiento, software, servicios…).
 3. De cada cuenta calcula las views y el ER promedio de sus últimos 12 reels, sin contar
    los pagados (ER por debajo del 1,5 % o colaboración pagada).
 4. Cuenta a cuenta, entre sus últimos 80 reels, elige los 5 más vistos con un ER no
    inferior a su media. Nunca entra un video por debajo de las views promedio: si no
-   llegan a 5, primero se flexibiliza el ER.
+   llegan a 5, primero se flexibiliza el ER. Claude mira cada candidato (una tira de
+   fotogramas y el caption) y solo entran los que se pueden producir sin productora y
+   adaptar a tu nicho; cada uno lleva su «Cómo adaptarlo».
 5. Con esa lista, cada referente pasa por el análisis de siempre.
+
+## Rehacer un estudio
+
+```bash
+python scripts/nuevo_estudio.py "ruta/estudio v2" --desde "ruta/estudio"
+```
+
+Crea la versión siguiente sin tocar la anterior: hereda el brief, las cuentas con sus
+reels ya bajados y las clasificaciones, y reutiliza los videos ya transcritos que vuelvan
+a salir elegidos.
 
 ## Qué hace cada comando
 
@@ -50,10 +64,11 @@ Todos aceptan `--estudio <ruta>`; sin él usan la carpeta actual.
 ```bash
 python scripts/importar_reels.py --estudio "." GaryVee <url que imprime el workbench>
 python scripts/analizar_cuenta.py --estudio "." --todas
+python scripts/revisar_candidatos.py --estudio "." GaryVee
 python scripts/elegir_videos.py --estudio "." GaryVee
 ```
 La búsqueda de referentes. Los reels se bajan pegando `scripts/remoto/reels_cuenta.py` en
-el workbench de Composio; estos tres scripts los traen, calculan las medias de cada
+el workbench de Composio; estos scripts los traen, calculan las medias de cada
 cuenta y eligen sus videos.
 
 ```bash
@@ -97,6 +112,8 @@ mi estudio/
 │  ├─ datos.json      métricas y captions (lo escribe el script)
 │  ├─ fichas.json     guion corregido, resumen y formato (lo escribes tú)
 │  ├─ reels.json      los últimos reels de la cuenta (búsqueda de referentes)
+│  ├─ candidatos/     mp4 y tira de fotogramas de cada candidato revisado
+│  ├─ revision.json   producción y adaptabilidad de cada candidato (lo escribes tú)
 │  ├─ seleccion.json  los 5 elegidos y por qué
 │  └─ views.json      play counts
 ├─ _web/              la página y los videos comprimidos

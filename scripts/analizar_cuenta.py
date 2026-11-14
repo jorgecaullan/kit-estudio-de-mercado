@@ -7,7 +7,8 @@
 Usa los ultimos `reels_promedio` reels (12) que no sean pagados: fuera los que tienen un
 ER por debajo de `er_pagado` (1,5 %) y las colaboraciones pagadas que marca Instagram.
 Guarda el resultado en referentes.json, en el campo "metricas" de cada cuenta, y saca una
-tabla comparativa con el control de cuantas cuentas hablan en ingles.
+tabla comparativa con el control de cuantas cuentas hablan en ingles y cuantas le hablan
+al mismo cliente que el usuario (tipo competidor o proveedor).
 """
 import os
 import sys
@@ -48,7 +49,7 @@ def tabla(lista, cfg):
     if not filas:
         return
     print()
-    cab = f"{'cuenta':24} {'idioma':9} {'estado':10} {'seguid.':>10} {'views prom':>11} " \
+    cab = f"{'cuenta':24} {'idioma':9} {'tipo':10} {'estado':10} {'seguid.':>10} {'views prom':>11} " \
           f"{'mediana':>10} {'ER prom':>8} {'reels/sem':>9} {'últ.':>5} {'pag.':>4}"
     print(cab)
     print("-" * len(cab))
@@ -56,6 +57,7 @@ def tabla(lista, cfg):
         mt = r.get("metricas") or {}
         er = mt.get("er_promedio")
         print(f"{'@' + (r.get('cuenta') or '?'):24.24} {(r.get('idioma') or '?'):9.9} "
+              f"{(r.get('tipo') or '?'):10.10} "
               f"{(r.get('estado') or '?'):10.10} {c.miles(r.get('seguidores')):>10} "
               f"{c.miles(mt.get('views_promedio')):>11} {c.miles(mt.get('views_mediana')):>10} "
               f"{(c.coma(er) + ' %') if er is not None else 'n/d':>8} "
@@ -66,9 +68,19 @@ def tabla(lista, cfg):
     elegidos = [r for r in lista["referentes"] if r.get("estado") == "elegido"]
     ingles = [r for r in elegidos if (r.get("idioma") or "").lower().startswith(("ingl", "engl"))]
     meta, minimo = cfg["referentes_esperados"], cfg["min_referentes_ingles"]
-    print(f"\nElegidos: {len(elegidos)} de {meta} | en inglés: {len(ingles)} (mínimo {minimo})")
+    mismo = [r for r in elegidos if r.get("tipo") in c.TIPOS_MISMO_CLIENTE]
+    min_mismo = cfg["min_referentes_mismo_cliente"]
+    print(f"\nElegidos: {len(elegidos)} de {meta} | en inglés: {len(ingles)} (mínimo {minimo})"
+          f" | le hablan al mismo cliente: {len(mismo)} (mínimo {min_mismo})")
     if len(elegidos) >= meta and len(ingles) < minimo:
         print(f"  -> faltan {minimo - len(ingles)} cuentas en inglés: cambia alguna de las otras.")
+    if len(elegidos) >= meta and len(mismo) < min_mismo:
+        print(f"  -> faltan {min_mismo - len(mismo)} competidores o proveedores del mismo "
+              f"cliente: cambia alguna de las otras.")
+    sin_tipo = [r["cuenta"] for r in filas if r.get("estado") != "descartado" and not r.get("tipo")]
+    if sin_tipo:
+        print("  Sin `tipo` (" + " | ".join(c.TIPOS_REFERENTE) + "): "
+              + ", ".join("@" + x for x in sin_tipo))
     inactivas = [r["cuenta"] for r in filas
                  if ((r.get("metricas") or {}).get("dias_desde_ultimo_reel") or 0) > 60]
     if inactivas:

@@ -29,10 +29,15 @@ def recoger():
             continue
         fichas = jload(os.path.join(carpeta, "fichas.json")) or {}
         views = jload(os.path.join(carpeta, "views.json")) or {}
+        # lo que se decidio al revisar los candidatos (paso 4): produccion y adaptacion
+        revision = c.revision(BASE, d)
         vids = []
         for v in datos["videos"]:
             sc = v["shortcode"]
             fi = fichas.get("videos", {}).get(sc, {})
+            rv = revision.get(sc) or {}
+            prod = produccion.get(f"{d}/{sc}") or (
+                {"nivel": rv["nivel"], "por_que": rv.get("por_que", "")} if rv.get("nivel") else None)
             vw = views.get(sc)
             likes, coms = v.get("likes") or 0, v.get("comentarios") or 0
             ocultos = bool(fi.get("likes_ocultos"))
@@ -49,8 +54,9 @@ def recoger():
                 "familia": familias.get(f"{d}/{sc}", ""),
                 "gancho": ganchos.get(f"{d}/{sc}", ""),
                 "cta": ctas.get(f"{d}/{sc}", ""),
-                "produccion": nivel_de(produccion.get(f"{d}/{sc}")),
-                "produccion_por_que": por_que_de(produccion.get(f"{d}/{sc}"), produccion),
+                "produccion": nivel_de(prod),
+                "produccion_por_que": por_que_de(prod, produccion),
+                "adaptacion": fi.get("adaptacion") or rv.get("adaptacion", ""),
                 "idioma": fi.get("idioma_original", ""),
                 "views": vw, "likes": likes, "coms": coms,
                 "er": round((likes + coms) / vw * 100, 2) if (vw and not ocultos) else None,
@@ -486,6 +492,7 @@ def tarjeta(v, er_max, nombre=""):
         "veces": "×" + coma(v["veces"], 1) if v.get("veces") else "—",
         "prod": v["produccion"] or "—",
         "prodwhy": v["produccion_por_que"],
+        "adapt": v["adaptacion"],
     }
     linea_prod = (f'<p class="prod-l" title="{e(v["produccion_por_que"])}">Producción '
                   f'<b class="nivel {clase_nivel(v["produccion"])}">{e(v["produccion"])}</b></p>'
@@ -531,6 +538,7 @@ def tarjeta(v, er_max, nombre=""):
 
     {bloque_er}
     {linea_prod}
+    {f'<p class="adapt"><b>Cómo adaptarlo</b> {e(v["adaptacion"])}</p>' if v["adaptacion"] else ''}
 
     <details class="disc"><summary>Resumen</summary><div class="disc-in"><p>{e(v['resumen'])}</p>{nota}</div></details>
     {bloque_guion(clave, v['guion'], f"{nombre} · {v['titulo']}")}
@@ -895,6 +903,12 @@ body:has(.visor[open]){overflow:hidden}
 .disc-in{padding:9px 0 3px;font-size:.88rem;color:var(--ink-2)}
 .disc-in p{margin:0}
 .campo.guion{padding:11px 12px;line-height:1.65;max-height:30em}
+.adapt{margin:0;padding:8px 10px;font-size:.82rem;line-height:1.45;color:var(--ink-2);
+       background:var(--sunk);border-left:3px solid var(--accent);border-radius:0 4px 4px 0}
+.adapt b{display:block;font-size:.66rem;text-transform:uppercase;letter-spacing:.09em;
+         color:var(--accent);margin-bottom:2px}
+.vs-adapt{margin:12px 0 0}
+.vs-adapt[hidden]{display:none}
 .nota{margin-top:8px !important;font-size:.8rem;color:var(--ink-3);font-style:italic}
 .edit summary{color:var(--ink-2)}
 .edit summary:hover{color:var(--accent)}
@@ -1088,6 +1102,14 @@ function abrirVisor(card){
     } else dd.textContent = txt;
     dd.classList.toggle('apagado', txt === 'oculto' || txt === 'n/d' || txt === '—');
   });
+
+  var adapt = document.getElementById('vs-adapt'), txtAdapt = card.getAttribute('data-t-adapt') || '';
+  adapt.textContent = '';
+  if (txtAdapt){
+    var b = document.createElement('b'); b.textContent = 'Cómo adaptarlo';
+    adapt.appendChild(b); adapt.appendChild(document.createTextNode(txtAdapt));
+  }
+  adapt.hidden = !txtAdapt;
 
   // el guion es el mismo campo de la tarjeta: se muda al visor y vuelve al cerrar
   var g = card.querySelector('.ed-guion .disc-in');
@@ -1538,6 +1560,7 @@ def main():
         <button type="button" class="btn" id="vs-sig" aria-keyshortcuts="ArrowRight">Siguiente ›</button>
       </nav>
     </div>
+    <p class="adapt vs-adapt" id="vs-adapt" hidden></p>
     <p class="vs-lbl">Guion <span>· editable, se guarda solo</span></p>
     <div class="vs-panel" id="vs-p-guion"></div>
   </div>

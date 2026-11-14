@@ -20,7 +20,8 @@ COLS = [
     ("Referente", 16), ("Cuenta IG", 16), ("Seguidores", 11), ("Web", 24),
     ("#", 4), ("Frame 0", 15), ("Link del video", 30), ("Formato", 24),
     ("Lo publica", 16), ("Fecha", 11), ("Dur. (s)", 8), ("Views", 11),
-    ("Likes", 9), ("Coment.", 9), ("ER %", 8), ("Resumen", 60), ("Guion (ES)", 80),
+    ("Likes", 9), ("Coment.", 9), ("ER %", 8), ("Resumen", 60), ("Cómo adaptarlo", 50),
+    ("Guion (ES)", 80),
 ]
 
 AZUL = PatternFill("solid", fgColor="1F3864")
@@ -54,10 +55,12 @@ def main():
         fichas = c.jload(os.path.join(carpeta, "fichas.json")) or {}
         views = c.jload(os.path.join(carpeta, "views.json")) or {}
         f_vid = fichas.get("videos", {})
+        revision = c.revision(est, nombre)
 
         for n, v in enumerate(datos["videos"], 1):
             sc = v["shortcode"]
             fi = f_vid.get(sc, {})
+            adaptacion = fi.get("adaptacion") or (revision.get(sc) or {}).get("adaptacion", "")
             vw = views.get(sc)
             likes, coms = v.get("likes") or 0, v.get("comentarios") or 0
             ocultos = bool(fi.get("likes_ocultos"))
@@ -76,13 +79,13 @@ def main():
                 fi.get("formato", ""),
                 ("@" + fi["autor"]) if fi.get("autor") else "la marca",
                 fecha, round(v["duracion_s"]) if v.get("duracion_s") else None,
-                vw, likes, coms, er, fi.get("resumen", ""),
+                vw, likes, coms, er, fi.get("resumen", ""), adaptacion,
                 fi.get("guion_es") or v.get("guion_crudo", ""),
             ]
             for i, val in enumerate(valores, 1):
                 cel = ws.cell(fila, i, val)
                 cel.border = BORDE
-                wrap = i in (4, 7, 8, 16, 17)
+                wrap = i in (4, 7, 8, 16, 17, 18)
                 cel.alignment = Alignment(vertical="top", wrap_text=wrap,
                                           horizontal="left" if wrap else "center")
                 if fila % 2 == 0:

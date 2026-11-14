@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Reglas de la busqueda de referentes: que es un reel pagado, que reels cuentan para la
-media de una cuenta (paso 3) y como se eligen sus videos para el estudio (paso 4).
+media de una cuenta (paso 3) y como se eligen sus videos para el estudio (paso 4): los
+mas vistos que, ademas, se pueden producir sin productora y adaptar al nicho del usuario.
 
 Trabaja sobre los reels de <Carpeta>/reels.json, que deja importar_reels.py:
   {"sc", "fecha" (epoch), "views", "likes", "coms", "dur", "autor", "colab",
@@ -114,15 +115,38 @@ def resumen_cuenta(reels, n=12, umbral=1.5):
 
 # --- paso 4: eleccion de videos ----------------------------------------------
 
-def elegir(reels, views_prom, er_prom, cuenta, n=80, k=5, umbral=1.5):
+def motivo_rechazo(rev, niveles, nivel_max):
+    """Por que un candidato revisado no entra en el estudio, o None si vale.
+
+    El estudio sirve para sacar videos que el usuario pueda copiar o adaptar y producir
+    el mismo: fuera los que necesitan una productora (nivel por encima de `nivel_max`) y
+    los que no se pueden llevar a su oferta y a su cliente."""
+    nivel = rev.get("nivel")
+    if nivel not in niveles:
+        return f"nivel de producción desconocido: {nivel!r}"
+    if nivel_max in niveles and niveles.index(nivel) > niveles.index(nivel_max):
+        return f"producción {nivel}: {rev.get('por_que') or 'necesita productora'}"
+    if not rev.get("adaptable"):
+        return "no adaptable: " + (rev.get("motivo") or "sin motivo")
+    return None
+
+
+def elegir(reels, views_prom, er_prom, cuenta, n=80, k=5, umbral=1.5,
+           revision=None, niveles=None, nivel_max=None, holgura=3):
     """Los `k` reels mas vistos de los ultimos `n`, con estas reglas:
 
     1. Fuera los pagados (ER < umbral o colaboracion pagada).
-    2. Se ordenan por views y se quitan los que tienen un ER por debajo del de la cuenta.
-    3. Nunca entra un reel por debajo de las views promedio de la cuenta.
-    4. Si con eso no llegan a `k`, se flexibiliza el ER: se completan con los mas vistos
-       que superan las views promedio aunque su ER este bajo la media.
-    5. Si aun asi faltan, se queda con menos: no se rellena con reels bajo el promedio.
+    2. Nunca entra un reel por debajo de las views promedio de la cuenta.
+    3. Candidatos en este orden: primero los que no bajan del ER de la cuenta, por views;
+       detras, el resto (ER flexibilizado), tambien por views.
+    4. Cada candidato tiene que estar revisado (`revision`, de revision.json): entra si se
+       puede producir sin productora (nivel <= `nivel_max`) y si es adaptable al nicho.
+    5. Se recorren en orden hasta tener `k`. Si por el camino hay candidatos sin revisar,
+       la eleccion es provisional y se devuelven en `pendientes` (los que faltan mas
+       `holgura`), porque uno de ellos podria desplazar a un elegido.
+    6. Si aun asi faltan, se queda con menos: no se rellena con reels bajo el promedio.
+
+    Con `revision=None` no se filtra por produccion ni por adaptabilidad.
     """
     ventana = cronologia(reels)[:n]
     validos, pagados = [], 0
@@ -138,33 +162,30 @@ def elegir(reels, views_prom, er_prom, cuenta, n=80, k=5, umbral=1.5):
         v = er(r)
         return er_prom is None or v is None or v >= er_prom
 
-    elegidos = [(r, "estricto") for r in sobre_media if pasa_er(r)][:k]
-    if len(elegidos) < k:
-        ya = {r["sc"] for r, _ in elegidos}
-        extra = [r for r in sobre_media if r["sc"] not in ya][:k - len(elegidos)]
-        elegidos += [(r, "ER flexibilizado") for r in extra]
+    orden = ([(r, "estricto") for r in sobre_media if pasa_er(r)]
+             + [(r, "ER flexibilizado") for r in sobre_media if not pasa_er(r)])
+
+    elegidos, pendientes, rechazados = [], [], []
+    for r, criterio in orden:
+        if len(elegidos) >= k:
+            break
+        if revision is None:
+            elegidos.append((r, criterio))
+            continue
+        rev = revision.get(r["sc"])
+        if rev is None:
+            pendientes.append(r)
+            if len(pendientes) >= k - len(elegidos) + holgura:
+                break
+            continue
+        motivo = motivo_rechazo(rev, niveles or [], nivel_max)
+        if motivo:
+            rechazados.append({"sc": r["sc"], "views": r["views"], "motivo": motivo})
+        else:
+            elegidos.append((r, criterio))
     elegidos.sort(key=lambda x: x[0].get("views") or 0, reverse=True)
 
-    salida = []
-    for r, criterio in elegidos:
-        v = er(r)
-        fila = {
-            "sc": r["sc"],
-            "url": f"https://www.instagram.com/reel/{r['sc']}/",
-            "fecha": fecha_iso(r["fecha"]),
-            "views": r["views"], "likes": r.get("likes"), "coms": r.get("coms"),
-            "er": _redondo(v),
-            "veces_media": round(r["views"] / views_prom, 1) if views_prom else None,
-            "criterio": criterio,
-        }
-        if v is None:
-            fila["aviso"] = "likes ocultos: no se pudo filtrar por ER"
-        if r.get("autor") and r["autor"].lower() != cuenta.lower():
-            fila["autor"] = r["autor"]
-        if r.get("colab"):
-            fila["colab"] = r["colab"]
-        salida.append(fila)
-
+    rev = revision or {}
     return {
         "cuenta": cuenta,
         "reels_en_ventana": len(ventana),
@@ -174,10 +195,39 @@ def elegir(reels, views_prom, er_prom, cuenta, n=80, k=5, umbral=1.5):
         "sobre_views_promedio": len(sobre_media),
         "views_promedio": views_prom,
         "er_promedio": er_prom,
-        "elegidos": salida,
-        "faltan": max(0, k - len(salida)),
+        "produccion_maxima": nivel_max if revision is not None else None,
+        "elegidos": [_fila(r, cr, views_prom, cuenta, rev.get(r["sc"])) for r, cr in elegidos],
+        "rechazados": rechazados,
+        "pendientes": [_fila(r, "pendiente", views_prom, cuenta) for r in pendientes],
+        "provisional": bool(pendientes),
+        "faltan": max(0, k - len(elegidos)),
         "calculado": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
     }
+
+
+def _fila(r, criterio, views_prom, cuenta, rev=None):
+    v = er(r)
+    fila = {
+        "sc": r["sc"],
+        "url": f"https://www.instagram.com/reel/{r['sc']}/",
+        "fecha": fecha_iso(r["fecha"]),
+        "views": r["views"], "likes": r.get("likes"), "coms": r.get("coms"),
+        "er": _redondo(v),
+        "veces_media": round(r["views"] / views_prom, 1) if views_prom else None,
+        "dur": r.get("dur"),
+        "criterio": criterio,
+    }
+    if v is None:
+        fila["aviso"] = "likes ocultos: no se pudo filtrar por ER"
+    if r.get("autor") and r["autor"].lower() != cuenta.lower():
+        fila["autor"] = r["autor"]
+    if r.get("colab"):
+        fila["colab"] = r["colab"]
+    if rev:
+        fila["produccion"] = rev.get("nivel")
+    if criterio == "pendiente":
+        fila["caption"] = r.get("caption")
+    return fila
 
 
 def _redondo(x, d=2):

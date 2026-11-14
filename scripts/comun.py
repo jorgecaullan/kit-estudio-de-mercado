@@ -26,7 +26,43 @@ CONFIG_POR_DEFECTO = {
     "reels_seleccion": 80,       # ultimos reels entre los que se eligen los del estudio
     "er_pagado": 1.5,            # por debajo de este ER (%) el reel se trata como pagado
     "min_referentes_ingles": 6,  # de los referentes_esperados, cuantos al menos en ingles
+    "min_referentes_mismo_cliente": 5,  # cuantos le hablan al mismo cliente que el usuario
+    "produccion_maxima": "Difícil",     # nivel de produccion.json mas alto que se elige
 }
+
+# Que relacion tiene cada referente con el usuario (campo "tipo" en referentes.json).
+# Los dos primeros le hablan al mismo cliente: son los que mas ideas trasladables dan.
+TIPOS_REFERENTE = {
+    "competidor": "vende lo mismo, o casi, al mismo cliente",
+    "proveedor": "vende otra cosa al mismo cliente: equipamiento, software, servicios, "
+                 "ferias o formacion para ese cliente",
+    "vecino": "vende lo mismo a otro cliente: la misma oferta en otro nicho",
+    "negocio": "creador de contenido de negocio general para el mismo tipo de comprador",
+}
+TIPOS_MISMO_CLIENTE = ("competidor", "proveedor")
+
+NIVELES_PRODUCCION = ["Muy fácil", "Fácil", "Media", "Difícil", "Muy difícil"]
+
+
+def niveles_produccion(est):
+    """Niveles de produccion.json del estudio, de menos a mas esfuerzo."""
+    n = (jload(os.path.join(est, "produccion.json")) or {}).get("_niveles")
+    return list(n) if n else list(NIVELES_PRODUCCION)
+
+
+def estudio_anterior(est):
+    """Carpeta de la version anterior del estudio (estudio.json: "estudio_anterior")."""
+    ruta = (jload(os.path.join(est, "estudio.json")) or {}).get("estudio_anterior")
+    if not ruta:
+        return None
+    ruta = ruta if os.path.isabs(ruta) else os.path.join(est, ruta)
+    return os.path.abspath(ruta) if os.path.isdir(ruta) else None
+
+
+def revision(est, carpeta):
+    """<Carpeta>/revision.json: lo que Claude decide de cada candidato al verlo
+    ({"SC": {"nivel", "por_que", "adaptable", "adaptacion" | "motivo"}})."""
+    return jload(os.path.join(est, carpeta, "revision.json")) or {}
 
 
 # --- rutas -------------------------------------------------------------

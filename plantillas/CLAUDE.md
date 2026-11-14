@@ -6,14 +6,32 @@ Esta carpeta es un estudio. Las herramientas viven aparte, en el kit:
 {{KIT}}
 ```
 
-Por cada video del estudio hay que acabar teniendo: foto del cuadro 0, views, engagement
-rate, el guion en español, un resumen breve y la web del referente.
+## Para qué sirve
 
-Hay dos maneras de empezar:
+El estudio es una cantera de ideas de video: tiene que dejarle al usuario videos que ya
+han funcionado y que él puede **copiar o adaptar a su nicho y grabar por su cuenta**, para
+no tener que inventarse cada pieza desde cero. Todas las reglas salen de ahí:
+
+- **Los referentes se eligen por a quién le hablan**, no solo por lo que venden. Los
+  mejores son los que le hablan al mismo cliente que el usuario: sus competidores y,
+  sobre todo cuando hay pocos, los **proveedores de ese cliente** (quien le vende
+  equipamiento, software, servicios, ferias o formación). Ya tienen resuelto cómo
+  hablarle a ese comprador, y su publicidad suele estar muy trabajada.
+- **Los videos se eligen por lo que rinden y por lo que se puede copiar.** Entre los más
+  vistos de cada cuenta solo entran los que el usuario puede producir sin una productora
+  y cuya idea se puede llevar a su oferta y a su cliente.
+
+Por cada video del estudio hay que acabar teniendo: foto del cuadro 0, views, engagement
+rate, el guion en español, un resumen breve, **cómo adaptarlo al nicho del usuario** y la
+web del referente.
+
+Hay tres maneras de empezar:
 
 - **El usuario cuenta qué busca** («quiero posicionarme como…», quizá con alguna cuenta de
   ejemplo). Empieza por la **Fase 0**: encuentras tú los referentes y eliges sus videos.
 - **El usuario pasa links de videos.** Ya trae los referentes: ve directo a la **Fase 1**.
+- **El usuario quiere rehacer un estudio que ya tiene** con otras reglas o con otro
+  enfoque. Lee **Versión nueva de un estudio**.
 
 Antes de nada, comprueba el entorno una vez. En Linux o WSL el kit usa su propio entorno
 virtual: sustituye `python` por `{{KIT}}/.venv/bin/python` en todos los comandos. Si no
@@ -23,6 +41,33 @@ existe ese entorno, usa
 ```bash
 python "{{KIT}}/scripts/comprobar_entorno.py"
 ```
+
+## Versión nueva de un estudio
+
+Un estudio terminado no se rehace encima: se crea uno nuevo que hereda del anterior, y el
+anterior queda como estaba, con su web.
+
+```bash
+python "{{KIT}}/scripts/nuevo_estudio.py" "<carpeta nueva>" --desde "<estudio anterior>"
+```
+
+Se trae el brief, todas las cuentas con su `reels.json` (no hay que volver a pagar la
+descarga) y las clasificaciones. Las cuentas elegidas vuelven a `propuesto`, con lo que
+eran en `anterior`; las descartadas siguen descartadas con su motivo. En `estudio.json`
+queda `estudio_anterior`, y con eso `nuevo_referente.py` copia de allí el video, la
+transcripción y la ficha de cada video que vuelva a salir elegido.
+
+Después:
+
+1. **Paso 1 otra vez, solo con lo que cambia.** Apunta en `brief.cambios` qué pide de
+   distinto la versión nueva y por qué. Pregunta lo que no quede claro.
+2. **Repasa las cuentas heredadas con las reglas nuevas.** Ponles `tipo` (paso 2) y
+   proponle al usuario cuáles se quedan, cuáles salen y por qué. Las que se quedan pasan
+   a `elegido`; las demás, a `descartado` con su `motivo_descarte`. Revisa también los
+   motivos de las descartadas: alguno puede no valer con el enfoque nuevo.
+3. **Completa la búsqueda** (paso 2) hasta `referentes_esperados`.
+4. **Pasos 3 y 4 con todas**, también las heredadas: sus videos se vuelven a elegir con
+   las reglas nuevas. Si su `reels.json` tiene más de un mes, vuelve a bajarlo.
 
 ## Fase 0: encontrar los referentes
 
@@ -70,9 +115,14 @@ si está disponible):
 - A quién: sector, tamaño de empresa, país e idioma del cliente.
 - Cómo quiere que lo vean: marca personal del fundador o marca de empresa; técnico,
   consultor de negocio, cercano, provocador.
-- Qué referentes le sirven: competidores directos, gente que vende high ticket en nichos
-  vecinos, creadores de contenido de negocio. Si prefiere cuentas grandes, que marcan
-  tendencia, o medianas, con formatos que se pueden copiar.
+- Quién más le vende a su cliente: proveedores de equipamiento, software, servicios,
+  ferias o formación para ese mismo comprador. Son los referentes que más ideas
+  trasladables dan, sobre todo si tiene pocos competidores directos.
+- Qué otros referentes le sirven: gente que vende lo mismo en nichos vecinos, creadores
+  de contenido de negocio. Si prefiere cuentas grandes, que marcan tendencia, o
+  medianas, con formatos que se pueden copiar.
+- Qué puede producir: si graba solo con el móvil, si edita él, si tiene acceso a clientes
+  para grabar con ellos. Marca hasta dónde llega `produccion_maxima`.
 - Qué cuentas o tipos de cuenta no quiere: gurús genéricos, venta de cursos…
 - Si dio ejemplos, qué le gusta de cada uno.
 
@@ -85,24 +135,45 @@ del rubro, listas de «mejores cuentas de…», invitados de podcasts del sector
 competencia que enlazan su Instagram. Usa los ejemplos del usuario como pista de lo que
 quiere.
 
+Busca también a los **proveedores del cliente**: quién expone en las ferias del sector,
+quién patrocina sus eventos y sus podcasts, qué marcas de equipamiento, software o
+servicios usa ese cliente. Muchas tienen una cuenta para el consumidor final y otra para
+el negocio («… for business», «… commercial», «… pro»): la que sirve es la que le habla
+al cliente del usuario.
+
+Ponle a cada cuenta un `tipo` en `referentes.json`:
+
+- `competidor`: vende lo mismo, o casi, al mismo cliente.
+- `proveedor`: vende otra cosa al mismo cliente.
+- `vecino`: vende lo mismo a otro cliente.
+- `negocio`: creador de contenido de negocio general para ese tipo de comprador.
+
+`competidor` y `proveedor` solo si sus reels le hablan de verdad a ese cliente: una marca
+de equipamiento que enseña rutinas al deportista le vende al usuario final, no al dueño
+del negocio. Míralo en los captions de sus últimos 12 reels.
+
 **Comprueba cada candidata antes de proponerla:** bájala con `REELS = 12`, impórtala y
 pásala por `analizar_cuenta.py` (paso 3). Así la propuesta lleva cifras reales. Descarta
 sin preguntar las cuentas privadas, las que llevan más de 30 días sin subir un reel, las
-que tienen menos de 12 reels, las de medios o agregadores que no venden nada, y las
-que tienen un alcance testimonial respecto a sus seguidores.
+que tienen menos de 12 reels, las de medios o agregadores que no venden nada, las
+que tienen un alcance testimonial respecto a sus seguidores, los proveedores con menos de
+la mitad de sus últimos 12 reels dirigidos al cliente del usuario, y las que casi solo
+suben piezas de productora (anuncios rodados, eventos, podcasts con invitado): de ahí no
+saldrán 5 videos que se puedan copiar.
 
 **Propón 3** que encajen con el brief. Explica en dos líneas cómo buscaste y, de cada
 una: handle con link, idioma, seguidores, views y ER promedio, qué vende, por qué encaja
 y qué tipo de reels hace. Pregunta cuáles van bien y qué cambiarías. En `referentes.json`
-apunta a cada una `idioma`, `por_que` y `origen` (`ejemplo` si la dio el usuario,
-`busqueda` si la encontraste tú).
+apunta a cada una `tipo`, `idioma`, `por_que` y `origen` (`ejemplo` si la dio el usuario,
+`busqueda` si la encontraste tú, `anterior` si viene de la versión anterior).
 
 Con la respuesta, marca `estado: "elegido"` las que valen y `estado: "descartado"` las
 que no, con `motivo_descarte`. El motivo es lo que afina el resto de la búsqueda.
 
 **Completa hasta `referentes_esperados`** (10) con el mismo procedimiento. Cuentan las ya
 aprobadas y los ejemplos del usuario si encajan. Al menos `min_referentes_ingles` (6)
-tienen que hablar en inglés: la tabla de `analizar_cuenta.py` lleva la cuenta.
+tienen que hablar en inglés y al menos `min_referentes_mismo_cliente` (5) tienen que ser
+`competidor` o `proveedor`: la tabla de `analizar_cuenta.py` lleva las dos cuentas.
 
 ### Paso 3. Ficha de cada cuenta
 
@@ -128,7 +199,7 @@ captions de `reels.json`:
 
 - `resumen`: qué vende, a quién, cómo se posiciona y qué reels le funcionan. Dos o tres
   frases.
-- `idioma` y `pais`.
+- `idioma`, `pais` y `tipo`, si aún no lo tiene.
 
 Enséñale al usuario la tabla de las 10 cuentas con su resumen de una línea y **espera su
 OK antes del paso 4**: a partir de ahí empiezan las descargas.
@@ -142,18 +213,57 @@ Una cuenta cada vez: baja sus últimos 80 reels, pegando otra vez el bloque remo
 python -I "{{KIT}}/scripts/elegir_videos.py" --estudio "." NombreCarpeta
 ```
 
-Ordena por views sus últimos `reels_seleccion` (80) reels sin los pagados, quita los que
-tienen un ER por debajo del promedio de la cuenta y se queda con los
-`videos_por_referente` (5) más vistos. **Nunca elige uno por debajo de las views
-promedio.** Si no llegan a 5, primero flexibiliza el ER: completa con los más vistos que
-superan la media de views aunque su ER esté por debajo. Si aun así faltan, se queda con
-menos y lo dice. Guarda `NombreCarpeta/seleccion.json`.
+Ordena por views sus últimos `reels_seleccion` (80) reels sin los pagados: primero los que
+no bajan del ER promedio de la cuenta y, detrás, el resto (**ER flexibilizado**). **Nunca
+entra uno por debajo de las views promedio.** De esa lista, cada candidato tiene que
+pasar por tus ojos antes de entrar, porque las cifras no dicen si un video se puede
+copiar. La primera vez la elección sale **provisional** con los candidatos que hay que
+revisar, en orden:
+
+```bash
+python -I "{{KIT}}/scripts/revisar_candidatos.py" --estudio "." NombreCarpeta
+```
+
+Baja cada candidato a `NombreCarpeta/candidatos/` y le saca una tira de 12 fotogramas
+repartidos por todo el video. Abre cada tira con `Read`, léela junto al caption y escribe
+su entrada en `NombreCarpeta/revision.json`:
+
+```json
+{
+  "SHORTCODE": {"nivel": "Fácil", "por_que": "Él solo a cámara en su oficina, con subtítulos",
+                "adaptable": true,
+                "adaptacion": "El mismo «3 errores que…», con los de los dueños de <cliente>"},
+  "OTRO": {"nivel": "Muy difícil", "por_que": "Anuncio rodado con actores y dron",
+           "adaptable": false, "motivo": "necesita productora"}
+}
+```
+
+- `nivel`: uno de los `_niveles` de `produccion.json`. Mide lo que le costaría al usuario
+  hacerlo desde cero, no a esa cuenta (ver «Al completar el estudio»). `por_que` es una
+  frase concreta sobre ese video.
+- `adaptable`: si la idea del video se puede llevar a la oferta y al cliente del brief.
+  No lo es si lo que lo hace funcionar es algo que el usuario no tiene: la fama del
+  creador, un invitado famoso, un evento, una noticia que ya pasó, un producto físico que
+  solo tiene sentido enseñando ese producto. Tampoco si le habla a otro público y no se
+  puede girar hacia el cliente del usuario.
+- `adaptacion`: si es adaptable, la idea llevada al nicho del usuario en una frase:
+  el gancho y el ángulo, no un guion. Si no lo es, `motivo`.
+
+Vuelve a ejecutar `elegir_videos.py`. Entran los que tienen un nivel hasta
+`produccion_maxima` (por defecto «Difícil»: fuera lo que necesita productora o terceros)
+y son adaptables. Si aún quedan candidatos por revisar delante de los elegidos, te los
+vuelve a pedir; cuando no queda ninguno, la elección es firme y guarda
+`NombreCarpeta/seleccion.json`.
 
 Revisa la salida antes de pasar a la siguiente cuenta:
 
 - Los marcados como **ER flexibilizado**: no pasaban el filtro de ER.
+- **Descartados al revisarlos**: dile al usuario cuántos ha perdido cada cuenta por
+  producción y cuántos por no ser adaptables. Si una cuenta pierde casi todo, quizá no
+  era buen referente.
 - **Lo publica @otra**: es un post de otra cuenta. Sus views son de la audiencia del otro.
-- **Menos de 5**: díselo al usuario. No se rellena con videos por debajo del promedio.
+- **Menos de 5**: díselo al usuario. No se rellena con videos por debajo del promedio ni
+  con los descartados.
 
 Cuando estén elegidas las 10 cuentas, pasa a la Fase 1 con cada una.
 
@@ -206,6 +316,7 @@ que redactas tú a partir del guion crudo y del caption. Formato:
       "formato": "Qué tipo de pieza es",
       "resumen": "Qué cuenta y qué consigue. Dos o tres frases.",
       "guion_es": "El guion completo en español, corregido.",
+      "adaptacion": "La idea llevada al nicho del usuario: gancho y ángulo, no un guion.",
       "autor": "handle",           // solo si lo publica otra cuenta
       "idioma_original": "inglés",  // solo si hubo que traducir
       "likes_ocultos": true,        // solo si la cuenta oculta el contador
@@ -214,6 +325,13 @@ que redactas tú a partir del guion crudo y del caption. Formato:
   }
 }
 ```
+
+**Cómo se escribe `adaptacion`.** Es lo que el usuario viene a buscar: la web lo enseña
+en cada video, destacado, como «Cómo adaptarlo». Una o dos frases con la idea del video
+llevada a la oferta y al cliente del brief: el gancho tal como lo diría el usuario y el
+ángulo. No es un guion: los guiones los escribe él. Si el video venía de la Fase 0, parte
+de la `adaptacion` de `revision.json` y afínala con el guion completo. No inventes
+cifras ni resultados del usuario: si la idea necesita un dato suyo, escribe «<tu dato>».
 
 **Cómo se escribe `guion_es`.** La web lo enseña en un cuadro editable al lado del video,
 con los saltos de línea tal cual. Tiene que leerse de un vistazo, no como un bloque
@@ -318,7 +436,10 @@ Las familias previstas están listadas en `_familias` dentro de ese archivo. Pue
 otras si el estudio lo pide, pero mantén pocas y que no se solapen.
 
 Clasifica también la dificultad de producción de cada video en `produccion.json`, con los
-cinco niveles de `_niveles` (de «Muy fácil» a «Muy difícil», cada uno con su criterio):
+cinco niveles de `_niveles` (de «Muy fácil» a «Muy difícil», cada uno con su criterio).
+Los videos que vienen de la Fase 0 ya la tienen en `revision.json` de su cuenta, y la web
+la toma de ahí; en `produccion.json` solo hacen falta los que vinieron por links y los
+que quieras corregir:
 
 ```json
 { "NombreCarpeta/SHORTCODE": {"nivel": "Difícil", "por_que": "B-roll buscado para cada frase…"} }
@@ -377,5 +498,5 @@ con likes ocultos quedan fuera de todas las medias.
 Las medias de cada cuenta (views y ER promedio) salen de sus últimos 12 reels sin contar
 los pagados: ER por debajo del 1,5 % o colaboración pagada. La web las muestra en la
 cabecera de cada referente, y cada video indica cuántas veces supera esa media. Los
-umbrales están en `estudio.json`: `reels_promedio`, `reels_seleccion`, `er_pagado` y
-`min_referentes_ingles`.
+umbrales están en `estudio.json`: `reels_promedio`, `reels_seleccion`, `er_pagado`,
+`min_referentes_ingles`, `min_referentes_mismo_cliente` y `produccion_maxima`.

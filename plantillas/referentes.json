@@ -1,9 +1,11 @@
 {
-  "_comentario": "Fase 0: la busqueda de referentes. 'brief' lo rellena Claude con lo que cuenta el usuario; cada referente lo da de alta importar_reels.py y lo completa Claude. estado: propuesto | elegido | descartado.",
+  "_comentario": "Fase 0: la busqueda de referentes. 'brief' lo rellena Claude con lo que cuenta el usuario; cada referente lo da de alta importar_reels.py y lo completa Claude. estado: propuesto | elegido | descartado. tipo: competidor (lo mismo al mismo cliente) | proveedor (otra cosa al mismo cliente) | vecino (lo mismo a otro cliente) | negocio (contenido de negocio general). origen: ejemplo | busqueda | anterior.",
   "brief": {
     "busqueda": "",
     "oferta": "",
     "cliente": "",
+    "proveedores_del_cliente": "",
+    "produccion": "",
     "posicionamiento": "",
     "ejemplos": [],
     "excluir": [],
