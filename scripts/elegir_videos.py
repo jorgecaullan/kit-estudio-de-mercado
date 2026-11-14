@@ -96,10 +96,16 @@ def main():
         print(f"  2. Mira cada tira y escribe su entrada en {a.carpeta}/revision.json")
         print("  3. Vuelve a ejecutar este script.")
         return
+    minimo = cfg["min_videos_replicables"]
+    if len(res["elegidos"]) < minimo:
+        print(f"\nCUENTA DESCARTADA: solo {len(res['elegidos'])} videos replicables (mínimo "
+              f"{minimo}). Márcala 'descartado' en referentes.json, díselo al usuario y busca "
+              f"otra que la sustituya.")
+        return
     if res["faltan"]:
         print(f"\nSOLO {len(res['elegidos'])} DE {k}: no hay más reels sobre las views promedio "
-              f"que se puedan producir y adaptar. Díselo al usuario; no se rellena con reels "
-              f"por debajo ni con los descartados.")
+              f"que sean replicables. Díselo al usuario; no se rellena con reels por debajo ni "
+              f"con los descartados.")
     print(f"\nSiguiente: python -I {os.path.join(c.KIT, 'scripts', 'nuevo_referente.py')} "
           f"--estudio \".\" {a.carpeta} --seleccion")
 

@@ -18,8 +18,11 @@ no tener que inventarse cada pieza desde cero. Todas las reglas salen de ahí:
   equipamiento, software, servicios, ferias o formación). Ya tienen resuelto cómo
   hablarle a ese comprador, y su publicidad suele estar muy trabajada.
 - **Los videos se eligen por lo que rinden y por lo que se puede copiar.** Entre los más
-  vistos de cada cuenta solo entran los que el usuario puede producir sin una productora
-  y cuya idea se puede llevar a su oferta y a su cliente.
+  vistos de cada cuenta solo entran los **replicables**: los que el usuario puede volver
+  a hacer él mismo, sin productora, hablándole a su cliente.
+
+**Replicable es la regla principal.** Un video o un referente que no da nada replicable no
+le sirve al usuario, por muchas views que tenga: se descarta y se busca otro.
 
 Por cada video del estudio hay que acabar teniendo: foto del cuadro 0, views, engagement
 rate, el guion en español, un resumen breve, **cómo adaptarlo al nicho del usuario** y la
@@ -141,6 +144,10 @@ servicios usa ese cliente. Muchas tienen una cuenta para el consumidor final y o
 el negocio («… for business», «… commercial», «… pro»): la que sirve es la que le habla
 al cliente del usuario.
 
+Busca formatos, no solo temas: una cuenta de otro nicho vale si su forma de grabar se
+puede copiar tal cual (un diálogo con un amigo que reacciona a lo que le enseñas, una
+explicación en pizarra) y el usuario puede llenarla con temas de su cliente.
+
 Ponle a cada cuenta un `tipo` en `referentes.json`:
 
 - `competidor`: vende lo mismo, o casi, al mismo cliente.
@@ -156,10 +163,19 @@ del negocio. Míralo en los captions de sus últimos 12 reels.
 pásala por `analizar_cuenta.py` (paso 3). Así la propuesta lleva cifras reales. Descarta
 sin preguntar las cuentas privadas, las que llevan más de 30 días sin subir un reel, las
 que tienen menos de 12 reels, las de medios o agregadores que no venden nada, las
-que tienen un alcance testimonial respecto a sus seguidores, los proveedores con menos de
-la mitad de sus últimos 12 reels dirigidos al cliente del usuario, y las que casi solo
-suben piezas de productora (anuncios rodados, eventos, podcasts con invitado): de ahí no
-saldrán 5 videos que se puedan copiar.
+que tienen un alcance testimonial respecto a sus seguidores y los proveedores con menos de
+la mitad de sus últimos 12 reels dirigidos al cliente del usuario.
+
+**Comprueba también que es replicable.** Saca la tira de sus 3 reels más vistos de los
+últimos 12 y revísalos como en el paso 4 (quedan apuntados en `revision.json`):
+
+```bash
+python -I "{{KIT}}/scripts/revisar_candidatos.py" --estudio "." NombreCarpeta SC1 SC2 SC3
+```
+
+Si ninguno es replicable, descártala sin proponerla: casi todo lo que sube son piezas de
+productora (anuncios rodados, eventos, podcasts con invitado) o contenido que funciona
+por quién lo dice.
 
 **Propón 3** que encajen con el brief. Explica en dos líneas cómo buscaste y, de cada
 una: handle con link, idioma, seguidores, views y ER promedio, qué vende, por qué encaja
@@ -231,27 +247,33 @@ su entrada en `NombreCarpeta/revision.json`:
 ```json
 {
   "SHORTCODE": {"nivel": "Fácil", "por_que": "Él solo a cámara en su oficina, con subtítulos",
-                "adaptable": true,
+                "replicable": true,
                 "adaptacion": "El mismo «3 errores que…», con los de los dueños de <cliente>"},
   "OTRO": {"nivel": "Muy difícil", "por_que": "Anuncio rodado con actores y dron",
-           "adaptable": false, "motivo": "necesita productora"}
+           "replicable": false, "motivo": "necesita productora"}
 }
 ```
 
 - `nivel`: uno de los `_niveles` de `produccion.json`. Mide lo que le costaría al usuario
   hacerlo desde cero, no a esa cuenta (ver «Al completar el estudio»). `por_que` es una
   frase concreta sobre ese video.
-- `adaptable`: si la idea del video se puede llevar a la oferta y al cliente del brief.
-  No lo es si lo que lo hace funcionar es algo que el usuario no tiene: la fama del
-  creador, un invitado famoso, un evento, una noticia que ya pasó, un producto físico que
-  solo tiene sentido enseñando ese producto. Tampoco si le habla a otro público y no se
-  puede girar hacia el cliente del usuario.
-- `adaptacion`: si es adaptable, la idea llevada al nicho del usuario en una frase:
-  el gancho y el ángulo, no un guion. Si no lo es, `motivo`.
+- `replicable`: si el usuario puede hacer **el mismo video** (mismo formato, misma
+  estructura, mismo tipo de gancho) cambiando el tema por uno de su cliente, con los
+  medios que dice el brief y con su propia credibilidad. Sé exigente: un video bueno
+  que solo se parece de lejos a lo que haría el usuario no es replicable. No lo es si:
+  - lo que lo hace funcionar es algo que el usuario no tiene: la fama o la autoridad del
+    creador (consejos generales que funcionan porque los dice él), un invitado, un
+    evento, una noticia que ya pasó, un producto físico que solo tiene sentido enseñando
+    ese producto;
+  - necesita producción por encima de lo que el usuario puede hacer;
+  - le habla a otro público y el tema no se puede cambiar por uno de su cliente sin que
+    el video deje de ser el mismo.
+- `adaptacion`: si es replicable, el mismo video hecho por el usuario en una frase: el
+  gancho y el tema para su cliente, no un guion. Si no lo es, `motivo`.
 
 Vuelve a ejecutar `elegir_videos.py`. Entran los que tienen un nivel hasta
 `produccion_maxima` (por defecto «Difícil»: fuera lo que necesita productora o terceros)
-y son adaptables. Si aún quedan candidatos por revisar delante de los elegidos, te los
+y son replicables. Si aún quedan candidatos por revisar delante de los elegidos, te los
 vuelve a pedir; cuando no queda ninguno, la elección es firme y guarda
 `NombreCarpeta/seleccion.json`.
 
@@ -259,11 +281,12 @@ Revisa la salida antes de pasar a la siguiente cuenta:
 
 - Los marcados como **ER flexibilizado**: no pasaban el filtro de ER.
 - **Descartados al revisarlos**: dile al usuario cuántos ha perdido cada cuenta por
-  producción y cuántos por no ser adaptables. Si una cuenta pierde casi todo, quizá no
-  era buen referente.
+  producción y cuántos por no ser replicables.
+- **Menos de `min_videos_replicables` (3)**: la cuenta no sirve. Márcala `descartado` con
+  el motivo, díselo al usuario y busca otra que la sustituya (paso 2).
 - **Lo publica @otra**: es un post de otra cuenta. Sus views son de la audiencia del otro.
-- **Menos de 5**: díselo al usuario. No se rellena con videos por debajo del promedio ni
-  con los descartados.
+- **Entre 3 y 4**: díselo al usuario. No se rellena con videos por debajo del promedio
+  ni con los descartados.
 
 Cuando estén elegidas las 10 cuentas, pasa a la Fase 1 con cada una.
 
@@ -499,4 +522,5 @@ Las medias de cada cuenta (views y ER promedio) salen de sus últimos 12 reels s
 los pagados: ER por debajo del 1,5 % o colaboración pagada. La web las muestra en la
 cabecera de cada referente, y cada video indica cuántas veces supera esa media. Los
 umbrales están en `estudio.json`: `reels_promedio`, `reels_seleccion`, `er_pagado`,
-`min_referentes_ingles`, `min_referentes_mismo_cliente` y `produccion_maxima`.
+`min_referentes_ingles`, `min_referentes_mismo_cliente`, `produccion_maxima` y
+`min_videos_replicables`.

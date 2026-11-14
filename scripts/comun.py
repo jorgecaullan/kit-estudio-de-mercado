@@ -28,6 +28,7 @@ CONFIG_POR_DEFECTO = {
     "min_referentes_ingles": 6,  # de los referentes_esperados, cuantos al menos en ingles
     "min_referentes_mismo_cliente": 5,  # cuantos le hablan al mismo cliente que el usuario
     "produccion_maxima": "Difícil",     # nivel de produccion.json mas alto que se elige
+    "min_videos_replicables": 3,        # menos que esto y la cuenta no sirve como referente
 }
 
 # Que relacion tiene cada referente con el usuario (campo "tipo" en referentes.json).
@@ -61,7 +62,7 @@ def estudio_anterior(est):
 
 def revision(est, carpeta):
     """<Carpeta>/revision.json: lo que Claude decide de cada candidato al verlo
-    ({"SC": {"nivel", "por_que", "adaptable", "adaptacion" | "motivo"}})."""
+    ({"SC": {"nivel", "por_que", "replicable", "adaptacion" | "motivo"}})."""
     return jload(os.path.join(est, carpeta, "revision.json")) or {}
 
 

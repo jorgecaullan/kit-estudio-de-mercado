@@ -126,8 +126,8 @@ def motivo_rechazo(rev, niveles, nivel_max):
         return f"nivel de producción desconocido: {nivel!r}"
     if nivel_max in niveles and niveles.index(nivel) > niveles.index(nivel_max):
         return f"producción {nivel}: {rev.get('por_que') or 'necesita productora'}"
-    if not rev.get("adaptable"):
-        return "no adaptable: " + (rev.get("motivo") or "sin motivo")
+    if not rev.get("replicable"):
+        return "no replicable: " + (rev.get("motivo") or "sin motivo")
     return None
 
 
@@ -140,13 +140,13 @@ def elegir(reels, views_prom, er_prom, cuenta, n=80, k=5, umbral=1.5,
     3. Candidatos en este orden: primero los que no bajan del ER de la cuenta, por views;
        detras, el resto (ER flexibilizado), tambien por views.
     4. Cada candidato tiene que estar revisado (`revision`, de revision.json): entra si se
-       puede producir sin productora (nivel <= `nivel_max`) y si es adaptable al nicho.
+       puede producir sin productora (nivel <= `nivel_max`) y si es replicable en el nicho.
     5. Se recorren en orden hasta tener `k`. Si por el camino hay candidatos sin revisar,
        la eleccion es provisional y se devuelven en `pendientes` (los que faltan mas
        `holgura`), porque uno de ellos podria desplazar a un elegido.
     6. Si aun asi faltan, se queda con menos: no se rellena con reels bajo el promedio.
 
-    Con `revision=None` no se filtra por produccion ni por adaptabilidad.
+    Con `revision=None` no se filtra por produccion ni por replicabilidad.
     """
     ventana = cronologia(reels)[:n]
     validos, pagados = [], 0

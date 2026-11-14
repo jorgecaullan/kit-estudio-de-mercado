@@ -43,8 +43,9 @@ que hay que vigilar.
 4. Cuenta a cuenta, entre sus últimos 80 reels, elige los 5 más vistos con un ER no
    inferior a su media. Nunca entra un video por debajo de las views promedio: si no
    llegan a 5, primero se flexibiliza el ER. Claude mira cada candidato (una tira de
-   fotogramas y el caption) y solo entran los que se pueden producir sin productora y
-   adaptar a tu nicho; cada uno lleva su «Cómo adaptarlo».
+   fotogramas y el caption) y solo entran los replicables: los que puedes volver a hacer
+   tú, sin productora, hablándole a tu cliente. Cada uno lleva su «Cómo adaptarlo». Una
+   cuenta con menos de 3 replicables se descarta y se busca otra.
 5. Con esa lista, cada referente pasa por el análisis de siempre.
 
 ## Rehacer un estudio
@@ -113,7 +114,7 @@ mi estudio/
 │  ├─ fichas.json     guion corregido, resumen y formato (lo escribes tú)
 │  ├─ reels.json      los últimos reels de la cuenta (búsqueda de referentes)
 │  ├─ candidatos/     mp4 y tira de fotogramas de cada candidato revisado
-│  ├─ revision.json   producción y adaptabilidad de cada candidato (lo escribes tú)
+│  ├─ revision.json   producción y si se puede replicar cada candidato (lo escribes tú)
 │  ├─ seleccion.json  los 5 elegidos y por qué
 │  └─ views.json      play counts
 ├─ _web/              la página y los videos comprimidos

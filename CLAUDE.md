@@ -30,7 +30,7 @@ Eso crea la carpeta con su `estudio.json`, su `familias.json`, su `produccion.js
 | `scripts/metricas.py` | reglas de la búsqueda: reel pagado, likes ocultos, fijados, media de la cuenta, elección de videos |
 | `scripts/analizar_cuenta.py` | views y ER promedio de cada cuenta en sus últimos 12 reels no pagados |
 | `scripts/elegir_videos.py` | elige los 5 videos de una cuenta entre sus últimos 80 reels, con los candidatos ya revisados |
-| `scripts/revisar_candidatos.py` | baja los candidatos pendientes y les saca una tira de fotogramas para juzgar producción y adaptabilidad |
+| `scripts/revisar_candidatos.py` | baja los candidatos pendientes y les saca una tira de fotogramas para juzgar si se pueden replicar |
 | `scripts/nuevo_referente.py` | descarga los reels de un referente (links o `--seleccion`) y lanza el procesado |
 | `scripts/procesar.py` | frame 0, audio, transcripción con Whisper y metadata |
 | `scripts/comprimir.py` | reduce los mp4 para poder publicarlos en el artifact |
@@ -44,9 +44,10 @@ Todos los scripts aceptan `--estudio <ruta>`; sin él usan la carpeta actual.
 
 - Las rutas y los ajustes salen de `estudio.json`, nunca escritas a pelo en el código.
   Los umbrales de la búsqueda también: `reels_promedio`, `reels_seleccion`, `er_pagado`,
-  `min_referentes_ingles`, `min_referentes_mismo_cliente` y `produccion_maxima`.
+  `min_referentes_ingles`, `min_referentes_mismo_cliente`, `produccion_maxima` y
+  `min_videos_replicables`.
 - Las reglas de qué es pagado y qué se elige viven solo en `metricas.py`. Lo que no se
-  puede decidir con cifras (nivel de producción, si la idea es adaptable) lo escribe
+  puede decidir con cifras (nivel de producción, si el video es replicable) lo escribe
   Claude en `<Carpeta>/revision.json` y `metricas.py` solo lo aplica. Si cambian,
   cámbialas ahí y en la explicación de `plantillas/CLAUDE.md`, que es lo que lee Claude.
 - `scripts/remoto/reels_cuenta.py` no corre en local: usa `run_composio_tool` y

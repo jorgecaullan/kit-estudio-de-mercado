@@ -9,8 +9,8 @@ fotogramas repartidos por todo el video (<Carpeta>/candidatos/<SC>.jpg). Con la 
 caption se decide si el video se puede producir sin productora y si su idea se puede
 llevar al nicho del usuario; eso se escribe en <Carpeta>/revision.json:
 
-  {"SC": {"nivel": "Fácil", "por_que": "…", "adaptable": true, "adaptacion": "…"}}
-  {"SC": {"nivel": "Muy difícil", "por_que": "…", "adaptable": false, "motivo": "…"}}
+  {"SC": {"nivel": "Fácil", "por_que": "…", "replicable": true, "adaptacion": "…"}}
+  {"SC": {"nivel": "Muy difícil", "por_que": "…", "replicable": false, "motivo": "…"}}
 
 Los mp4 de candidatos/ no los procesa procesar.py; nuevo_referente.py los reutiliza si el
 video acaba elegido, para no bajarlo otra vez.
@@ -94,8 +94,8 @@ def main():
 
     print(f"\nMira cada tira y escribe su entrada en {a.carpeta}/revision.json:")
     print('  "SC": {"nivel": "<nivel de produccion.json>", "por_que": "<qué recursos usa>",')
-    print('         "adaptable": true, "adaptacion": "<la idea llevada al nicho del brief>"}')
-    print('  (o "adaptable": false con "motivo"). Después vuelve a ejecutar elegir_videos.py.')
+    print('         "replicable": true, "adaptacion": "<la idea llevada al nicho del brief>"}')
+    print('  (o "replicable": false con "motivo"). Después vuelve a ejecutar elegir_videos.py.')
 
 
 if __name__ == "__main__":
