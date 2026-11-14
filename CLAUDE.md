@@ -27,6 +27,10 @@ Eso crea la carpeta con su `estudio.json`, su `familias.json`, su `produccion.js
 | `scripts/nuevo_estudio.py` | crea la carpeta de un estudio nuevo; con `--desde`, la versión siguiente de otro |
 | `scripts/remoto/reels_cuenta.py` | bloque que se pega en el workbench de Composio: baja los reels y el perfil de una cuenta |
 | `scripts/remoto/urls_video.py` | bloque para el workbench: URL del mp4 y caption de unos reels, para cuando Instagram bloquea `yt-dlp` (`--urls`) |
+| `scripts/remoto/anuncios_cuenta.py` | bloque para el workbench: anuncios en video de una marca en la Biblioteca de anuncios de Meta |
+| `scripts/importar_anuncios.py` | trae esos anuncios a `<Carpeta>/anuncios/anuncios.json` |
+| `scripts/elegir_anuncios.py` | elige los anuncios extra de una marca por días activo y versiones, con la misma revisión que los reels |
+| `scripts/procesar_anuncios.py` | frame 0, audio y transcripción de los anuncios elegidos |
 | `scripts/importar_reels.py` | trae ese resultado a `<Carpeta>/reels.json` y da de alta la cuenta en `referentes.json` |
 | `scripts/metricas.py` | reglas de la búsqueda: reel pagado, likes ocultos, fijados, media de la cuenta, elección de videos |
 | `scripts/analizar_cuenta.py` | views y ER promedio de cada cuenta en sus últimos 12 reels no pagados |

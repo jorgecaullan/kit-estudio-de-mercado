@@ -305,6 +305,35 @@ Revisa la salida antes de pasar a la siguiente cuenta:
 
 Cuando estén elegidas las 10 cuentas, pasa a la Fase 1 con cada una.
 
+### Paso 5. Videos extra: anuncios en Meta
+
+Muchas marcas que le venden al mismo cliente (proveedores, software, consultoras) hacen su
+mejor publicidad en anuncios, no en reels: en Instagram sus reels salen con un ER por
+debajo del 1 % porque están promocionados. Si el usuario quiere verlos, entran como videos
+extra de cada marca, aparte de los 5 reels, y no cuentan para las conclusiones. Pueden ser
+de un referente o de una marca que solo aporta anuncios (no es referente del estudio).
+
+1. Pega `{{KIT}}/scripts/remoto/anuncios_cuenta.py` en el workbench con `ANUNCIANTE` (el
+   nombre de la página de Facebook) y, si lo sabes, `PAGE_ID`. Mira `paginas_vistas`: si
+   se ha colado otra marca, pon el `PAGE_ID` bueno y pégalo otra vez. Agrupa en una pieza
+   los anuncios que usan el mismo video.
+2. `python -I "{{KIT}}/scripts/importar_anuncios.py" --estudio "." Carpeta <url>`
+3. `python -I "{{KIT}}/scripts/elegir_anuncios.py" --estudio "." Carpeta`. Los anuncios no
+   tienen views públicas: se ordenan por días activo y versiones (que la marca lo mantenga
+   semanas y lo duplique es la señal de que le funciona), desde `anuncio_dias_min` (14), y
+   se quedan los `anuncios_por_referente` (3) primeros que pasan la misma revisión que los
+   reels.
+4. `python -I "{{KIT}}/scripts/revisar_candidatos.py" --estudio "." Carpeta --anuncios` baja
+   los pendientes y les saca la tira; escribe su revisión en
+   `Carpeta/anuncios/revision.json` (mismo formato) y vuelve al punto 3. Si dos anuncios
+   repiten formato y oferta, el segundo va `replicable: false` con ese motivo. Las URL de
+   los videos de la Biblioteca caducan: si falla la descarga, vuelve al punto 1.
+5. En la Fase 1: `python -I "{{KIT}}/scripts/procesar_anuncios.py" --estudio "." Carpeta`
+   (frame, audio y transcripción) y sus fichas en `Carpeta/anuncios/fichas.json`, con el
+   mismo formato que las de los reels. `comprimir.py` y `generar_web.py` los recogen solos:
+   la web los pone debajo de los reels de cada marca, con días activo y versiones en vez de
+   views, y el Excel en una hoja «Anuncios».
+
 ## Fase 1: analizar cada referente
 
 Una cuenta cada vez. Si viene de la Fase 0, en vez de los links usa `--seleccion` y

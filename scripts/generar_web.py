@@ -83,8 +83,58 @@ def recoger():
             "seguidores": fichas.get("seguidores"),
             "web": fichas.get("web", ""),
             "videos": vids,
+            "anuncios": anuncios_de(d),
         })
     return refs
+
+
+def anuncios_de(d):
+    """Anuncios de Meta elegidos de la carpeta `d` (<d>/anuncios/datos.json + fichas.json),
+    del que más tiempo lleva activo al que menos."""
+    base = c.carpeta_anuncios(BASE, d)
+    datos = jload(os.path.join(base, "datos.json"))
+    if not datos:
+        return []
+    fichas = (jload(os.path.join(base, "fichas.json")) or {}).get("videos", {})
+    revision = c.revision(BASE, os.path.join(d, "anuncios"))
+    salida = []
+    for x in datos.get("anuncios", []):
+        i = x["id"]
+        fi, rv = fichas.get(i, {}), revision.get(i) or {}
+        prod = {"nivel": rv["nivel"], "por_que": rv.get("por_que", "")} if rv.get("nivel") else None
+        salida.append({
+            "id": i, "carpeta": d, "url": x.get("url") or "",
+            "titulo": fi.get("titulo") or " ".join((x.get("texto") or i).split())[:70],
+            "formato": fi.get("formato", ""), "resumen": fi.get("resumen", ""),
+            "guion": fi.get("guion_es") or x.get("guion_crudo", ""),
+            "nota": fi.get("nota", ""), "idioma": fi.get("idioma_original", ""),
+            "adaptacion": fi.get("adaptacion") or rv.get("adaptacion", ""),
+            "produccion": nivel_de(prod), "produccion_por_que": por_que_de(prod, {}),
+            "dias": x.get("dias") or 0, "versiones": x.get("versiones") or 1,
+            "activo": bool(x.get("activo")), "inicio": x.get("inicio") or "",
+            "fin": x.get("fin") or "", "texto": x.get("texto") or "",
+            "dur": round(x["duracion_s"]) if x.get("duracion_s") else None,
+        })
+    salida.sort(key=lambda a: (-a["dias"], -a["versiones"]))
+    return salida
+
+
+def solo_anuncios(refs):
+    """Marcas que solo aportan anuncios (tienen <Carpeta>/anuncios/ pero no reels en el
+    estudio): no son referentes ni entran en las conclusiones."""
+    lista = c.lista_referentes(BASE)
+    con_reels = {r["carpeta"] for r in refs}
+    salida = []
+    for d in c.marcas_con_anuncios(BASE):
+        if d in con_reels:
+            continue
+        ficha = c.ficha_cuenta(lista, carpeta=d) or {}
+        ads = anuncios_de(d)
+        if ads:
+            salida.append({"carpeta": d, "nombre": ficha.get("nombre_visible") or d,
+                           "cuenta": ficha.get("cuenta", ""), "resumen": ficha.get("resumen", ""),
+                           "web": ficha.get("web", ""), "anuncios": ads})
+    return salida
 
 
 def ritmo(carpeta):
@@ -546,6 +596,99 @@ def tarjeta(v, er_max, nombre=""):
 </article>"""
 
 
+def fecha_iso_larga(f):
+    return fecha_larga(f.replace("-", "")) if f else "—"
+
+
+def tarjeta_anuncio(a, nombre=""):
+    """Ficha de un anuncio de Meta: sin views ni likes publicos; lo que se ve es cuanto
+    tiempo lo ha mantenido la marca y en cuantas versiones."""
+    media = f"media/{a['carpeta']}/anuncios/{a['id']}"
+    dur = f"{a['dur']//60}:{a['dur']%60:02d}" if a["dur"] else ""
+    nota = (f'<p class="nota">{e(a["nota"])}</p>') if a["nota"] else ""
+    estado = "Sigue activo" if a["activo"] else f"Hasta {fecha_iso_larga(a['fin'])}"
+    cifras = {"views": f"{a['dias']} días", "likes": str(a["versiones"]),
+              "coms": "Sí" if a["activo"] else "No", "er": "—", "veces": "—",
+              "prod": a["produccion"] or "—", "prodwhy": a["produccion_por_que"],
+              "adapt": a["adaptacion"]}
+    rotulos = {"views": "Activo", "likes": "Versiones", "coms": "Sigue activo",
+               "ig": "Ver en la Biblioteca de anuncios"}
+    data = " ".join(f'data-t-{k}="{e(x)}"' for k, x in cifras.items())
+    data += " " + " ".join(f'data-l-{k}="{e(x)}"' for k, x in rotulos.items())
+    data += f' data-nivel="{clase_nivel(a["produccion"])}"'
+    linea_prod = (f'<p class="prod-l" title="{e(a["produccion_por_que"])}">Producción '
+                  f'<b class="nivel {clase_nivel(a["produccion"])}">{e(a["produccion"])}</b></p>'
+                  if a["produccion"] else "")
+    etiquetas = '<span class="tag anuncio">Anuncio en Meta</span>'
+    if a["idioma"]:
+        etiquetas += f'<span class="tag idioma">Traducido del {e(a["idioma"])}</span>'
+    clave = f"{a['carpeta']}__anuncio_{a['id']}"
+    return f"""
+<article class="card card-anuncio" data-views="{a['dias']}" data-er="0"
+         data-fecha="{e(a['inicio'].replace('-', ''))}" data-likes="{a['versiones']}"
+         data-coms="0" data-dur="{a['dur'] or 0}"
+         data-media="{e(media)}" data-ig="{e(a['url'])}" data-ref="{e(nombre)}" {data}>
+  <div class="screen">
+    <button type="button" class="abrir" aria-label="Ver el anuncio «{e(a['titulo'])}» con el guion">
+      <img class="clip" src="{media}.jpg" alt="" loading="lazy" decoding="async">
+      <span class="play" aria-hidden="true"></span>
+    </button>
+    {f'<span class="dur">{dur}</span>' if dur else ''}
+  </div>
+  <div class="body">
+    <p class="tags">{etiquetas}</p>
+    <p class="formato">{e(a['formato'])}</p>
+    <h3>{e(a['titulo'])}</h3>
+    <p class="meta">Desde el <time>{fecha_iso_larga(a['inicio'])}</time> · <a href="{e(a['url'])}" target="_blank" rel="noopener">ver en la Biblioteca</a></p>
+    <p class="acciones">
+      <button type="button" class="btn" data-copiar="link">Copiar link</button>
+      <button type="button" class="btn" data-copiar="guion">Copiar guion</button>
+    </p>
+    <dl class="stats">
+      <div title="Días entre el primer y el último día que estuvo activo"><dt>Activo</dt><dd class="big">{a['dias']} días</dd></div>
+      <div title="Anuncios con este mismo video"><dt>Versiones</dt><dd>{a['versiones']}</dd></div>
+      <div><dt>Estado</dt><dd>{e(estado)}</dd></div>
+    </dl>
+    {linea_prod}
+    {f'<p class="adapt"><b>Cómo adaptarlo</b> {e(a["adaptacion"])}</p>' if a["adaptacion"] else ''}
+    <details class="disc"><summary>Texto del anuncio</summary><div class="disc-in"><p>{e(a['texto'])}</p></div></details>
+    <details class="disc"><summary>Resumen</summary><div class="disc-in"><p>{e(a['resumen'])}</p>{nota}</div></details>
+    {bloque_guion(clave, a['guion'], f"{nombre} · {a['titulo']}")}
+  </div>
+</article>"""
+
+
+def bloque_anuncios(nombre, anuncios, dias_min):
+    if not anuncios:
+        return ""
+    cards = "".join(tarjeta_anuncio(a, nombre) for a in anuncios)
+    return f"""
+  <div class="ads-head">
+    <h3>Anuncios en Meta</h3>
+    <p>Los que más tiempo ha mantenido activos (desde {dias_min} días), aparte de sus reels.
+    No tienen views públicas: que la marca los mantenga semanas y en varias versiones es la señal de que le funcionan.</p>
+  </div>
+  <div class="grid anuncios">{cards}</div>"""
+
+
+def seccion_solo_anuncios(m, dias_min):
+    web = (f'<a class="web" href="{e(m["web"])}" target="_blank" rel="noopener">'
+           f'{e(m["web"].replace("https://", "").replace("http://", "").rstrip("/"))}</a>') if m["web"] else ""
+    handle = (f'<p class="handle"><a href="https://www.instagram.com/{e(m["cuenta"])}/" target="_blank" '
+              f'rel="noopener">@{e(m["cuenta"])}</a></p>') if m["cuenta"] else ""
+    resumen = f'<p class="ref-res">{e(m["resumen"])}</p>' if m["resumen"] else ""
+    return f"""
+<section class="ref solo-anuncios" id="{e(m['carpeta'].lower())}">
+  <header class="ref-head">
+    <div class="ref-id">
+      <p class="ref-kicker">Solo anuncios · no es referente del estudio</p>
+      <h2>{e(m['nombre'])}</h2>
+      {handle}{resumen}{web}
+    </div>
+  </header>{bloque_anuncios(m['nombre'], m['anuncios'], dias_min)}
+</section>"""
+
+
 def cuenta_media(r, cid):
     """Views y ER promedio de la cuenta. Si salen del paso 3 de la busqueda se pintan
     calculados; si no, queda el campo para escribirlas a mano (se guarda en la db)."""
@@ -569,7 +712,7 @@ def stat(etiqueta, valor, ayuda=""):
     return f'<div{t}><dt>{e(etiqueta)}</dt><dd>{valor}</dd></div>'
 
 
-def seccion(r, er_max):
+def seccion(r, er_max, dias_min=14):
     ers = [x["er"] for x in r["videos"] if x["er"] is not None]
     er_med = sum(ers) / len(ers) if ers else 0
     web = (f'<a class="web" href="{e(r["web"])}" target="_blank" rel="noopener">'
@@ -625,7 +768,7 @@ def seccion(r, er_max):
                  "Posicionamiento, tono, frecuencia, qué les funciona…",
                  rotulo="Observaciones de la cuenta", clase="obs")}
   </header>
-  <div class="grid">{cards}</div>
+  <div class="grid">{cards}</div>{bloque_anuncios(r['nombre'], r.get('anuncios'), dias_min)}
 </section>"""
 
 
@@ -782,6 +925,12 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .tag a{text-decoration:none;font-family:var(--mono);font-size:.7rem}
 .colab{background:var(--accent-soft);color:var(--ink-2)}
 .idioma{background:var(--sunk);color:var(--ink-3)}
+.anuncio{background:var(--sunk);color:var(--ink-2);font-weight:600}
+.ads-head{padding:6px 0 14px;border-top:1px dashed var(--line);max-width:72ch}
+.ads-head h3{font-size:1.1rem;font-weight:700;margin:16px 0 4px}
+.ads-head p{margin:0;font-size:.85rem;color:var(--ink-2)}
+.ref-kicker{margin:0 0 4px;font-size:.7rem;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-3)}
+.nav-ads{opacity:.75}
 .card h3{font-size:1.02rem;font-weight:600;line-height:1.3}
 .meta{margin:0;font-size:.8rem;color:var(--ink-2)}
 .meta a{text-decoration:none}
@@ -1090,10 +1239,16 @@ function abrirVisor(card){
   pintaNav(card);
   document.getElementById('vs-ref').textContent = card.dataset.ref || '';
   document.getElementById('vs-tit').textContent = card.querySelector('h3').textContent;
-  document.getElementById('vs-ig').href = card.dataset.ig;
+  var ig = document.getElementById('vs-ig');
+  ig.href = card.dataset.ig;
+  if (!ig.dataset.def) ig.dataset.def = ig.textContent;
+  ig.textContent = card.getAttribute('data-l-ig') || ig.dataset.def;
   document.getElementById('vs-prod-c').title = card.getAttribute('data-t-prodwhy') || '';
   ['views', 'likes', 'coms', 'er', 'veces', 'prod'].forEach(function(k){
     var dd = document.getElementById('vs-' + k);
+    var dt = dd.previousElementSibling;
+    if (dt && !dt.dataset.def) dt.dataset.def = dt.textContent;
+    if (dt) dt.textContent = card.getAttribute('data-l-' + k) || dt.dataset.def;
     var txt = card.getAttribute('data-t-' + k) || '—';
     dd.textContent = '';
     if (k === 'prod' && card.dataset.nivel){
@@ -1466,6 +1621,9 @@ def main():
     cfg = c.config(BASE)
 
     refs = recoger()
+    solo_ads = solo_anuncios(refs)
+    dias_min = cfg["anuncio_dias_min"]
+    n_ads = sum(len(r.get("anuncios") or []) for r in refs) + sum(len(m["anuncios"]) for m in solo_ads)
     todos = [v for r in refs for v in r["videos"]]
     er_max = max([v["er"] for v in todos if v["er"] is not None] or [1])
     ers = [v["er"] for v in todos if v["er"] is not None]
@@ -1477,8 +1635,11 @@ def main():
 
     nav = ('<a href="#notas" id="ir-notas">Notas <span id="n-notas" class="cuenta-notas"></span></a>'
            + ('<a href="#conclusiones">Conclusiones</a>' if completo else "")
-           + "".join(f'<a href="#{e(r["carpeta"].lower())}">{e(r["nombre"])}</a>' for r in refs))
-    cuerpo = "".join(seccion(r, er_max) for r in refs)
+           + "".join(f'<a href="#{e(r["carpeta"].lower())}">{e(r["nombre"])}</a>' for r in refs)
+           + "".join(f'<a class="nav-ads" href="#{e(m["carpeta"].lower())}">{e(m["nombre"])} · anuncios</a>'
+                     for m in solo_ads))
+    cuerpo = "".join(seccion(r, er_max, dias_min) for r in refs) \
+        + "".join(seccion_solo_anuncios(m, dias_min) for m in solo_ads)
 
     doc = f"""<title>{e(cfg["titulo"])}</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -1495,6 +1656,7 @@ def main():
   <dl class="global">
     <div><dt>Referentes</dt><dd>{len(refs)}</dd></div>
     <div><dt>Videos</dt><dd>{len(todos)}</dd></div>
+    {f'<div><dt>Anuncios</dt><dd>{n_ads}</dd></div>' if n_ads else ''}
     <div><dt>ER medio</dt><dd>{coma(sum(ers) / len(ers)) if ers else '—'} %</dd></div>
   </dl>
 </div></div>

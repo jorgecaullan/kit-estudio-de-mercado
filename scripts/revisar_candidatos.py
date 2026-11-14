@@ -15,6 +15,10 @@ llevar al nicho del usuario; eso se escribe en <Carpeta>/revision.json:
 Si Instagram bloquea la descarga anonima, saca las URL de los videos con
 scripts/remoto/urls_video.py y pasalas con --urls.
 
+Con --anuncios hace lo mismo con los anuncios de Meta pendientes de elegir_anuncios.py:
+los baja de la Biblioteca a <Carpeta>/anuncios/candidatos/ y la revision va en
+<Carpeta>/anuncios/revision.json.
+
 Los mp4 de candidatos/ no los procesa procesar.py; nuevo_referente.py los reutiliza si el
 video acaba elegido, para no bajarlo otra vez.
 """
@@ -48,15 +52,56 @@ def tira(src, dst, ffmpeg):
     return "ok" if os.path.exists(dst) else "ERROR " + r.stderr[-200:]
 
 
+def revisar_anuncios(est, carpeta, ids):
+    """Baja los anuncios pendientes (o los ids dados) y les saca la tira."""
+    import urllib.request
+    ffmpeg = c.ffmpeg()
+    base = c.carpeta_anuncios(est, carpeta)
+    ads = (c.jload(os.path.join(base, "anuncios.json")) or {}).get("anuncios", {})
+    sel = c.jload(os.path.join(base, "seleccion.json")) or {}
+    ids = ids or [x["id"] for x in sel.get("pendientes", [])]
+    if not ids:
+        sys.exit(f"{carpeta} no tiene anuncios pendientes: ejecuta elegir_anuncios.py.")
+    rev = c.revision(est, os.path.join(carpeta, "anuncios"))
+    dest = os.path.join(base, "candidatos")
+    os.makedirs(dest, exist_ok=True)
+    for i in ids:
+        ad = ads.get(i) or {}
+        mp4 = os.path.join(dest, i + ".mp4")
+        fallo = None
+        if not os.path.exists(mp4) and ad.get("video"):
+            try:
+                pet = urllib.request.Request(ad["video"], headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(pet, timeout=120) as r, open(mp4, "wb") as f:
+                    shutil.copyfileobj(r, f)
+            except Exception as ex:   # las URL de la Biblioteca caducan: vuelve a bajarlos
+                fallo = f"{ex}. La URL ha caducado: vuelve a pegar anuncios_cuenta.py e importa."
+                if os.path.exists(mp4):
+                    os.remove(mp4)
+        estado = tira(mp4, os.path.join(dest, i + ".jpg"), ffmpeg) \
+            if os.path.exists(mp4) else f"ERROR: {fallo or 'sin video'}"
+        print(f"\n--- {i}  {ad.get('dias')} días  {ad.get('versiones')} versiones"
+              + ("  activo" if ad.get("activo") else "")
+              + ("  [ya revisado]" if i in rev else ""))
+        print(f"  tira: {carpeta}/anuncios/candidatos/{i}.jpg ({estado})")
+        print("  texto: " + " ".join((ad.get("texto") or "—").split())[:400])
+    print(f"\nMira cada tira y escribe su entrada en {carpeta}/anuncios/revision.json (mismo "
+          f"formato que la de los reels). Después vuelve a ejecutar elegir_anuncios.py.")
+
+
 def main():
     p = c.argumentos("Baja los candidatos de una cuenta y les saca una tira de fotogramas", [
         (["carpeta"], {"help": "Carpeta del referente"}),
         (["codigos"], {"nargs": "*", "help": "Shortcodes (por defecto, los pendientes)"}),
         (["--urls"], {"default": None,
                       "help": "JSON {shortcode: url del mp4} de scripts/remoto/urls_video.py"}),
+        (["--anuncios"], {"action": "store_true",
+                          "help": "Revisar los anuncios pendientes de elegir_anuncios.py"}),
     ])
     a = p.parse_args()
     est = c.estudio(a.estudio)
+    if a.anuncios:
+        return revisar_anuncios(est, a.carpeta, a.codigos)
     ffmpeg = c.ffmpeg()
     urls = c.urls_video(a.urls)
     base = os.path.join(est, a.carpeta)

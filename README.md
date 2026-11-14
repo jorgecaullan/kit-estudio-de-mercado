@@ -74,6 +74,12 @@ cuenta y eligen sus videos. Si Instagram bloquea la descarga anónima, `scripts/
 saca las URL de los mp4 y se pasan con `--urls` a `revisar_candidatos.py` y
 `nuevo_referente.py`.
 
+Videos extra de anuncios: `scripts/remoto/anuncios_cuenta.py` baja los anuncios en video de
+una marca de la Biblioteca de anuncios de Meta, `importar_anuncios.py` los trae,
+`elegir_anuncios.py` elige los que más tiempo lleva activos (con `revisar_candidatos.py
+--anuncios` para revisarlos) y `procesar_anuncios.py` los transcribe. Van en
+`<Carpeta>/anuncios/` y salen aparte en la web y el Excel.
+
 ```bash
 python scripts/nuevo_referente.py --estudio "." Boxmagic https://instagram.com/p/XXX ...
 python scripts/nuevo_referente.py --estudio "." GaryVee --seleccion

@@ -30,6 +30,9 @@ CONFIG_POR_DEFECTO = {
     "min_referentes_mismo_cliente": 5,  # cuantos le hablan al mismo cliente que el usuario
     "produccion_maxima": "Difícil",     # nivel de produccion.json mas alto que se elige
     "min_videos_replicables": 3,        # menos que esto y la cuenta no sirve como referente
+    # videos extra: anuncios de la Biblioteca de anuncios de Meta, aparte de los reels
+    "anuncios_por_referente": 3,        # cuantos anuncios se eligen de cada marca
+    "anuncio_dias_min": 14,             # menos dias activo y no se sabe si funciono
 }
 
 # Que relacion tiene cada referente con el usuario (campo "tipo" en referentes.json).
@@ -119,6 +122,17 @@ def ficha_cuenta(lista, cuenta=None, carpeta=None):
         if carpeta and r.get("carpeta") == carpeta:
             return r
     return None
+
+
+def carpeta_anuncios(est, carpeta):
+    """<Carpeta>/anuncios: los anuncios de Meta de esa marca, fuera del flujo de reels."""
+    return os.path.join(est, carpeta, "anuncios")
+
+
+def marcas_con_anuncios(est):
+    """Carpetas con anuncios elegidos y procesados (<Carpeta>/anuncios/datos.json)."""
+    return [d for d in sorted(os.listdir(est)) if not d.startswith((".", "_"))
+            and os.path.exists(os.path.join(est, d, "anuncios", "datos.json"))]
 
 
 def referentes_con_seleccion(est):

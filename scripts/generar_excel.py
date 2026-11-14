@@ -24,9 +24,67 @@ COLS = [
     ("Guion (ES)", 80),
 ]
 
+COLS_ADS = [
+    ("Marca", 18), ("#", 4), ("Frame 0", 15), ("Link en la Biblioteca", 30), ("Formato", 24),
+    ("Desde", 11), ("Días activo", 9), ("Versiones", 9), ("Activo", 8), ("Dur. (s)", 8),
+    ("Texto del anuncio", 50), ("Resumen", 50), ("Cómo adaptarlo", 50), ("Guion (ES)", 80),
+]
+
 AZUL = PatternFill("solid", fgColor="1F3864")
 GRIS = PatternFill("solid", fgColor="F2F2F2")
 BORDE = Border(*[Side(style="thin", color="BFBFBF")] * 4)
+
+
+def cabecera(ws, cols):
+    for i, (titulo, ancho) in enumerate(cols, 1):
+        cel = ws.cell(1, i, titulo)
+        cel.fill, cel.font = AZUL, Font(color="FFFFFF", bold=True, size=11)
+        cel.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        ws.column_dimensions[get_column_letter(i)].width = ancho
+    ws.row_dimensions[1].height = 28
+
+
+def hoja_anuncios(wb, est):
+    """Hoja aparte con los anuncios de Meta elegidos de cada marca (<Carpeta>/anuncios/)."""
+    marcas = c.marcas_con_anuncios(est)
+    if not marcas:
+        return 0
+    ws = wb.create_sheet("Anuncios")
+    cabecera(ws, COLS_ADS)
+    ws.freeze_panes = "C2"
+    lista = c.lista_referentes(est)
+    fila = 2
+    for d in marcas:
+        base = c.carpeta_anuncios(est, d)
+        datos = c.jload(os.path.join(base, "datos.json")) or {}
+        fichas = (c.jload(os.path.join(base, "fichas.json")) or {}).get("videos", {})
+        rev = c.revision(est, os.path.join(d, "anuncios"))
+        nombre = (c.ficha_cuenta(lista, carpeta=d) or {}).get("nombre_visible") or d
+        for n, x in enumerate(datos.get("anuncios", []), 1):
+            fi = fichas.get(x["id"], {})
+            valores = [nombre, n, "", x.get("url"), fi.get("formato", ""), x.get("inicio"),
+                       x.get("dias"), x.get("versiones"), "sí" if x.get("activo") else "no",
+                       round(x["duracion_s"]) if x.get("duracion_s") else None,
+                       x.get("texto", ""), fi.get("resumen", ""),
+                       fi.get("adaptacion") or (rev.get(x["id"]) or {}).get("adaptacion", ""),
+                       fi.get("guion_es") or x.get("guion_crudo", "")]
+            for i, val in enumerate(valores, 1):
+                cel = ws.cell(fila, i, val)
+                cel.border = BORDE
+                wrap = i in (4, 5, 11, 12, 13, 14)
+                cel.alignment = Alignment(vertical="top", wrap_text=wrap,
+                                          horizontal="left" if wrap else "center")
+            if x.get("url"):
+                ws.cell(fila, 4).hyperlink = x["url"]
+                ws.cell(fila, 4).font = Font(color="0563C1", underline="single", size=9)
+            img = os.path.join(base, "frames", x["id"] + ".jpg")
+            if os.path.exists(img):
+                xi = XLImage(img)
+                xi.height, xi.width = IMG_H, int(xi.width * IMG_H / xi.height)
+                ws.add_image(xi, f"C{fila}")
+            ws.row_dimensions[fila].height = IMG_H * 0.75
+            fila += 1
+    return fila - 2
 
 
 def main():
@@ -107,9 +165,10 @@ def main():
             ws.row_dimensions[fila].height = IMG_H * 0.75
             fila += 1
 
+    filas_ads = hoja_anuncios(wb, est)
     wb.save(salida)
     print("Excel:", salida)
-    print("Filas:", fila - 2)
+    print("Filas:", fila - 2, "| anuncios:", filas_ads)
     if faltan_views:
         print(f"\nSin views ({len(faltan_views)}):", ", ".join(faltan_views))
 
