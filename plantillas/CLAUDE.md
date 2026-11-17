@@ -45,6 +45,35 @@ existe ese entorno, usa
 python "{{KIT}}/scripts/comprobar_entorno.py"
 ```
 
+## Qué modelo hace cada tarea
+
+El trabajo de juicio que se repite cuenta por cuenta lo hace **Sonnet**, en subagentes
+(`Agent` con `model: "sonnet"`), una cuenta por subagente y de una en una. Tú, la sesión
+principal, te quedas con lo que es conversación o decisión del estudio.
+
+**Va a Sonnet:**
+
+- Revisar candidatos (paso 2, comprobar que es replicable, y paso 4): abrir las tiras de
+  `candidatos/`, leerlas junto al caption y escribir `revision.json`.
+- Escribir `fichas.json` (Fase 1, paso 4): `titulo`, `formato`, `resumen`, `guion_es`
+  (traducción y formato) y `adaptacion`.
+- Clasificar en `familias.json`, `ganchos.json`, `ctas.json` y `produccion.json`.
+
+**Se queda en la sesión principal:** hablar con el usuario, el brief, buscar y proponer
+referentes, descartar cuentas, lanzar los scripts y los bloques remotos, publicar, y
+escribir las conclusiones y sus hallazgos (comprueba sus cifras tú).
+
+**Cómo se le encarga.** El subagente parte de cero, así que el encargo lleva todo lo que
+necesita: la ruta del estudio y de la cuenta, el `brief` de `referentes.json` (a quién le
+vende el usuario, qué puede producir, `produccion_maxima`), el formato exacto del JSON y
+los criterios de «replicable», de `nivel`, de `adaptacion` y de `guion_es` tal como están
+escritos en este archivo. Pídele que escriba el JSON él mismo y que devuelva solo un
+resumen: cuántos replicables y cuántos descartados, con el motivo de cada uno, y lo que
+dejó dudoso. **Revisa lo que escribe antes de seguir**: lee su `revision.json` o sus
+fichas por encima, y si una cuenta se queda por debajo de `min_videos_replicables`,
+mira tú los descartados antes de darla por mala. Si Sonnet no está disponible, haz tú
+ese trabajo con el modelo de la sesión.
+
 ## Versión nueva de un estudio
 
 Un estudio terminado no se rehace encima: se crea uno nuevo que hereda del anterior, y el

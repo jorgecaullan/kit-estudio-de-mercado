@@ -55,6 +55,8 @@ Todos los scripts aceptan `--estudio <ruta>`; sin él usan la carpeta actual.
   puede decidir con cifras (nivel de producción, si el video es replicable) lo escribe
   Claude en `<Carpeta>/revision.json` y `metricas.py` solo lo aplica. Si cambian,
   cámbialas ahí y en la explicación de `plantillas/CLAUDE.md`, que es lo que lee Claude.
+  Ese archivo también dice qué tareas de juicio (revisar candidatos, escribir fichas,
+  clasificar) se delegan a subagentes Sonnet; si añades una tarea de ese tipo, ponla allí.
 - `scripts/remoto/*.py` no corren en local: usa `run_composio_tool` y
   `upload_local_file`, que solo existen en el workbench de Composio.
 - `generar_web.py` genera HTML plano: los gráficos son barras en HTML y CSS, no SVG,
